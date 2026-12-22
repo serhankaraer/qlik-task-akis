@@ -9,6 +9,11 @@ tetiklediğini, zamanlamaları, kopuk/şüpheli zincirleri, zincirin sonundaki *
 `APP_ID_CONFIG`), zaman sorgusu (şimdi ya da seçilen an) ile renklenen kartlar, çalışma geçmişi, app boyutu,
 retry/timeout, Zena etiketi, VE'ye bağlı app'ler, karmaşık yükleme bilgisi, gruplu uyarılar, sürüklenebilir kartlar,
 eğri oklar, boyutlanır/küçülür/tam ekran paneller.
+**Sürüm 1.2:** 24 saatlik zaman seçici; Script Designer'daki gibi panel düğmeleri ve tam ekran (tuval dahil);
+ayrıntıda QMC'ye giden task id bağlantısı; zincirin başı yeniden başlayınca sırası gelmemiş task'lar beyaz ("sırada");
+Hatalı / Çalışıyor / Çok uzun süzgeçleri (task, zincir, mashup); toplam akış süresinin açılır adım listesi;
+çalışma geçmişi günlük dosyalarda (365 gün, bellekte yalnız son 35 gün); sıkıştırılmış ve önbellekli API yanıtları.
+Kurulum ve güncelleme: [Kurulum ve güncelleme](#kurulum-ve-güncelleme-çalışma-geçmişini-kaybetmeden).
 Sonraki adımlar: mashup kodundan sayfa çıkarma; app içindeki Script Designer akışlarıyla QVD bazında lineage ve etki analizi.
 
 ![Zincir ve yükleme durumu](docs/02-zincir-durum.png)
@@ -65,9 +70,11 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
 - `cacheMinutes`: o ortamın task/tetikleyici önbellek süresi (dk). Üst çubukta QRS'ten son okuma zamanı ve
   önbellek süresi görünür; **⟳ Yenile** hemen okur. 0: yalnız açılışta ve Yenile ile.
 - `runsPollSeconds`: çalışma sonuçlarının (`/qrs/executionresult/full`) okunma aralığı (varsayılan 300 sn = 5 dk). Bir task bu aralıkta 4'ten çok çalışırsa aradaki çalışmalar geçmişe girmez.
-  QRS her task için yalnız son ~4 çalışmayı tuttuğu için uygulama sonuçları kendisi biriktirir:
-  `server/data/<ortam>/runs.json`, `runs.keepDays` (varsayılan 35) gün saklanır. Geçmiş zaman sorgusu bu birikime dayanır;
-  uygulamanın çalışmaya başlamasından önceki anlar "bilinmiyor" görünür.
+  QRS her task için yalnız son ~4 çalışmayı tuttuğu için uygulama sonuçları kendisi biriktirir (bkz. *Çalışma geçmişi*).
+  Geçmiş zaman sorgusu bu birikime dayanır; uygulamanın çalışmaya başlamasından önceki anlar "bilinmiyor" görünür.
+- `qmcUrl`: QMC adresi (boşsa QRS adresinin sunucusundan `https://<sunucu>/qmc` türetilir). `qmcTaskUrl`: ayrıntıdaki
+  task id bağlantısının kalıbı, varsayılan `{qmc}/reloadtask/edit/{id}`. QMC'de bir task'ı açıp adres çubuğundaki
+  biçim farklıysa bu kalıbı ona göre değiştirin.
 - `zenaTags`: Zena'nın tetiklediği task'lara QMC'de verilen tag adları (varsayılan `Zena`, büyük/küçük harf duyarsız).
   Bu tag'li task'lar "Zena" rozeti alır ve "Tetikleyicisi yok" bilgisinden çıkar.
 - `complexDepth`: bu kadar katmandan derin zincirler "karmaşık yükleme" bilgisi alır (varsayılan 4).
@@ -78,6 +85,21 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
   `client_key.pem`; her ortam için ayrı klasör verilebilir (`certDir`). `*.pem` git ve bundle dışında kalır.
 - Ortam değişkenleri: `PORT`, `CONFIG_FILE`, `AUTH_MODE`, `QRS_MODE` (tüm ortamlar için qrs|mock), `QRS_USER_DIRECTORY`,
   `QRS_USER_ID`, `QRS_CERT_DIR`, `GRAPH_CACHE_MINUTES`. `QRS_URL` ortak varsayılandır (url'si boş ortamlar kullanır; tek ortamlı kurulum için yeterli).
+
+### Çalışma geçmişi
+
+- Disk: `<dataDir>/<ortam>/runs/YYYY-MM-DD.ndjson`, her gün için bir dosya (çalışmanın başlangıç günü, UTC), satır başına
+  bir çalışma. Her okumada yalnız **yeni ya da değişen** çalışmalar dosyanın sonuna eklenir; dosyanın tamamı yeniden
+  yazılmaz. Aynı çalışmanın birden çok satırı varsa (çalışıyor → başarılı) sonuncusu geçerlidir; 2 günden eski
+  dosyalar günde bir kez tekrarsız hale getirilir.
+- `runs.keepDays` (varsayılan 365): bundan eski gün dosyaları silinir. `runs.hotDays` (varsayılan 35): bellekte tutulan
+  gün sayısı. "Şimdi" ve son 35 gün içindeki anlar bellekten, daha eski bir an seçilirse yalnız o ana yakın günlerin
+  dosyaları okunur (son okunan 40 gün önbellekte). Ayrıntıdaki **Daha eski çalışmaları göster** bir task'ın tüm
+  geçmişini dosyalardan okur.
+- Ölçüm (2117 task, günde 1 çalışma, 365 gün = 140 MB): açılış ~1 sn, bellek ~40 MB; 6 ay önceki bir an ilk seçimde
+  ~30 ms, tekrarında ~5 ms; bir task'ın 365 günlük geçmişi ~0,3 sn.
+- Eski sürümün `data/<ortam>/runs.json` dosyası ilk açılışta günlük dosyalara taşınır ve `runs.json.tasindi` olarak
+  yeniden adlandırılır (silinmez; sorun olmazsa sonra silebilirsiniz).
 
 Okunan QRS uçları (yalnız GET):
 
@@ -127,15 +149,23 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 
 ![Giriş](docs/01-giris.png)
 
-- **Üst çubuk:** ortam seçimi, **Şimdi / tarih-saat** seçici, sayılar, QRS'ten son okuma zamanı + önbellek süresi,
+- **Üst çubuk:** ortam seçimi, **Şimdi / tarih + saat + dakika** seçici (24 saat; dakika 5'er), sayılar, QRS'ten son okuma zamanı + önbellek süresi,
   çalışmaların son okunma zamanı, **⟳ Yenile** (graf + mashup config + çalışmalar), kullanıcı ve Çıkış.
 - **Zaman sorgusu:** kartlar seçilen andaki duruma göre renklenir: pastel **yeşil** başarılı, **sarı** çalışıyor,
-  **kırmızı** hatalı, beyaz kayıt yok. Kartın altında o andaki son yüklemenin başlangıcı ve süresi (ya da
+  **kırmızı** hatalı, düz çerçeveli beyaz kayıt yok. **Kesikli çerçeveli beyaz, sırada:** zincirin başındaki task, bu task'ın son
+  çalışmasından sonra yeniden başlamış; bu task'ın sırası henüz gelmemiştir ve önceki çalışması kartta gösterilmez
+  ("⏳ sırada · zincir 23:16'da başladı"). Yalnız "hata verince" tetiklenen task'lar (bildirim vb.) sıra beklemez.
+  Kartın altında o andaki son yüklemenin başlangıcı ve süresi (ya da
   "…'ten beri" çalışma süresi) yazar. "Şimdi" modunda durumlar `runsPollSeconds` aralığıyla tazelenir.
 - **Toplam akış süresi:** kartta "akış …" olarak, ayrıntıda başlangıç task'ı ve adım sayısıyla. Son başarılı
   yüklemeden geriye doğru öncüller izlenir: her tetikleyici için, bu çalışma başlamadan en fazla 10 dk önce koşulu
   sağlayarak biten öncül çalışması aranır; VE'de tüm girişler, en erken başlayan esas alınır. Öncül bulunamazsa
-  (elle, zamanlı ya da Zena başlatması) akış o task'ta başlar.
+  (elle, zamanlı ya da Zena başlatması) akış o task'ta başlar. Ayrıntıdaki **▸ N adım** düğmesi toplamı oluşturan
+  adımları açar: her task'ın başlangıcı, süresi ve bir önceki adımın bitişinden sonra bekleme süresi; altta toplam
+  çalışma ve toplam bekleme.
+
+![Sırada task'lar](docs/v12-01-sirada.png)
+![Akış adımları](docs/v12-02-akis-adimlari.png)
 - **Oklar** eğri (bezier) ve mavidir: düz = başarılı olunca, kesikli = hata verince, noktalı = pasif.
   Mor kesikli ok task → mashup app bağıdır.
 - **VE** düğümü: birden çok task'ı bekleyen tetikleyici; altında zaman penceresi ve VE'ye bağlı app sayısı (ℹ).
@@ -144,16 +174,24 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
 - **Sol panel (Listeler):** Task (arama, stream/tag/tür filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
   mashup sayısı, "karmaşık yükleme" ve Zena rozetleri), Mashup (anahtar/açıklama/app araması), Uyarı.
+  Task, Zincir ve Mashup sekmelerinin üstünde seçilen ana göre **Hatalı / Çalışıyor / Çok uzun** süzgeçleri vardır
+  (sayılarıyla): zincir, içindeki herhangi bir task uyuyorsa; mashup app, yükleyen task'lardan biri uyuyorsa listelenir.
+  "Çok uzun": son başarılı akışı `flowLimitMinutes`'ı geçenler.
 - **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, sahip, son reload, yeniden deneme, zaman aşımı,
   tag/özel özellikler, zamanlama (+ ham QRS alanları), tetikleyenler, tetikledikleri, beslediği mashup app'leri ve
-  **kayıtlı tüm çalışmalar**.
+  son 35 günün çalışmaları (daha eskisi düğmeyle). **Task id** bağlantıdır: QMC'de task sayfasını yeni sekmede açar.
 - **Alt panel (Çalışmalar):** görünümdeki task'ların seçilen andan önceki 2 sa / 12 sa / 24 sa / 7 gün içindeki
   çalışmaları, çalışıyor/hatalı süzgeci; satıra tıklayınca task seçilir.
-- **Paneller** Script Designer'daki gibi: kenarlarından sürükleyerek boyutlanır, **–** ile küçülür (şerit olarak kalır,
-  tıklayınca açılır; çift tık da küçültür/açar), **□** ile tam ekran olur. Düzen tarayıcıda saklanır.
+- **Paneller** Script Designer'daki gibi: kenarlarından sürükleyerek boyutlanır; sağ üst köşedeki **«** / **»** ile
+  daralır (yanlarda başlığı dikey yazan dar şerit kalır, tıklayınca açılır; çift tık da daraltır/açar), alt panelde
+  sekme çubuğu kalır. **⛶** paneli tam ekran yapar, **⤡** ya da **Esc** geri alır; diğer panellerin boyutu korunur.
+  Tuvalin tam ekran düğmesi sol alttaki yakınlaştırma düğmelerinin altındadır. Düzen tarayıcıda saklanır.
 - Sağ tık menüsü tüm ekranda kapalıdır (yalnız metin kutularında kopyala/yapıştır için açık).
 - Adres çubuğu ortam, odak, görünüm ve seçilen zamanla güncellenir (`#o=prod&f=<taskId>&m=down&t=...`), paylaşılabilir.
 
+![Çalışan zincirler süzgeci](docs/v12-04-calisan-zincirler.png)
+![Daraltılmış paneller](docs/v12-05-daraltilmis.png)
+![Tuval tam ekran](docs/v12-07-tuval-tam-ekran.png)
 ![Mashup app'i ve yükleyenleri](docs/03-mashup.png)
 ![Geçmiş bir an](docs/06-gecmis-zaman.png)
 ![Ekip kullanıcısı: yalnız kendi stream'leri](docs/07-ekip-kullanicisi.png)
@@ -183,17 +221,78 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 |---|---|
 | `GET /api/me` | giriş türü, kullanıcı, gruplar, görebildiği ortamlar |
 | `POST /api/login` `{kullanici, sifre}` / `POST /api/logout` | oturum |
-| `GET /api/graph?ortam=` | graf (kullanıcının görebildiği kadarı), QRS okuma zamanı, önbellek süresi, mashup okuma zamanı/hatası |
+| `GET /api/graph?ortam=` | graf (kullanıcının görebildiği kadarı), QRS okuma zamanı, önbellek süresi, mashup okuma zamanı/hatası. gzip + ETag (değişmediyse 304) |
 | `POST /api/refresh?ortam=` | QRS'i, mashup config'i ve çalışmaları hemen yeniden okur |
-| `GET /api/status?ortam=&at=` | seçilen andaki task durumları ve toplam akış süreleri (`at` ISO; yoksa şimdi) |
-| `GET /api/runs/task?ortam=&taskId=` | bir task'ın kayıtlı tüm çalışmaları |
+| `GET /api/status?ortam=&at=` | seçilen andaki task durumları (`pending` = sırada), toplam akış süreleri ve adımları (`at` ISO; yoksa şimdi). Çalışmalar yeniden okunana kadar önbellekten, gzip |
+| `GET /api/runs/task?ortam=&taskId=&tum=1` | bir task'ın çalışmaları: son 35 gün (`more`: daha eskisi var); `tum=1` tüm geçmiş |
 | `POST /api/runs/between?ortam=` `{from, to, taskIds}` | alt panel |
 | `GET /api/health` | `{ok:true}` |
 
 Graf tipleri: `server/src/graph/model.ts` (arayüz de aynı dosyayı kullanır).
 
+### Hız
+
+2117 task / 1052 tetikleyici / 365 günlük geçmişle ölçüldü (v1.1 → v1.2):
+
+| | v1.1 | v1.2 |
+|---|---|---|
+| `/api/graph` aktarılan | 1,7 MB | 265 KB (gzip); sayfa yeniden açılınca 304 |
+| `/api/status` aktarılan | 1,1 MB | 171 KB (gzip) |
+| `/api/status` sunucu süresi | 70–115 ms (her istekte, her kullanıcı için) | ~2 ms (çalışmalar yeniden okunana kadar önbellek) |
+| İlk açılış (20 Mbit/sn, 4 kat yavaş işlemci) | ~3,1 sn | ~2,0 sn |
+
+Arayüzde graf dizini yalnız graf değişince kurulur (v1.1'de her durum yenilemesinde yeniden kuruluyordu); task listesi
+150'şer satır çizilir.
+
+## Kurulum ve güncelleme (çalışma geçmişini kaybetmeden)
+
+Kod ile veriyi ayırın; her sürüm yeni bir klasöre açılır, ayarlar ve çalışma geçmişi kod klasörünün dışında kalır.
+
+```
+D:\qlik-task-akis\
+  ayarlar\local.json      ortamlar, QRS, LDAP ayarları
+  ayarlar\yetki.json      AD grubu → ortam/stream/app eşlemesi
+  sertifikalar\<ortam>\   client.pem, client_key.pem, root.pem
+  veri\                   çalışma geçmişi (veri\<ortam>\runs\*.ndjson) ve oturum anahtarı
+  surumler\v1.2\          kod (bundle'dan açılır)
+```
+
+`ayarlar\local.json` içinde yollar mutlak verilir (Windows'ta `/` ya da `\\` kullanın):
+
+```json
+{
+  "server": { "dataDir": "D:/qlik-task-akis/veri" },
+  "auth": { "yetkiFile": "D:/qlik-task-akis/ayarlar/yetki.json", "session": { "secretFile": "D:/qlik-task-akis/veri/oturum.key" } },
+  "qrs": { "certDir": "D:/qlik-task-akis/sertifikalar/prod" },
+  "ortamlar": [ { "id": "prod", "ad": "Prod", "qrs": { "url": "https://qlik-sunucu:4242" } } ]
+}
+```
+
+Uygulama `CONFIG_FILE` ile bu dosyayı okur (mutlak yol olabilir): `set CONFIG_FILE=D:\qlik-task-akis\ayarlar\local.json`.
+
+**Her güncellemede:**
+
+1. Yeni sürümü yeni klasöre açın ve derleyin: `node unbundle.js qlik-task-akis.bundle.txt D:\qlik-task-akis\surumler\v1.2`,
+   sonra o klasörde `npm ci` ve `npm run build`. Eski sürüm bu sırada çalışmaya devam eder.
+2. Eski sürümü durdurun, yenisini aynı `CONFIG_FILE` ile başlatın (`npm start` ya da servis tanımında klasörü
+   değiştirin). Sorun olursa eskisini yeniden başlatmak yeter; veri klasörü ortaktır.
+3. Kesinti sırasında kayıp olmaz: açılışta QRS'ten her task'ın son ~4 çalışması okunur ve geçmişe eklenir.
+   Kesinti `runsPollSeconds` aralığında 4'ten çok çalışan bir task için uzun sürmedikçe boşluk kalmaz.
+
+**v1.1'den v1.2'ye ilk geçiş (bir kez):**
+
+1. Eski sürümü durdurun.
+2. `<eski klasör>\server\data\<ortam>\runs.json` dosyalarını `D:\qlik-task-akis\veri\<ortam>\runs.json` olarak
+   kopyalayın (ortam başına). `server\data\oturum.key` dosyasını da `veri` altına kopyalarsanız açık oturumlar düşmez.
+   `config\local.json` ve `config\yetki.json` dosyalarını `ayarlar` altına, `server\certs` içeriğini `sertifikalar`
+   altına taşıyın ve yolları yukarıdaki gibi verin.
+3. v1.2'yi başlatın. İlk açılışta `runs.json` günlük dosyalara taşınır (`veri\<ortam>\runs\`), eski dosya
+   `runs.json.tasindi` olur. Ayrıntı panelinde eski çalışmaların göründüğünü kontrol edin.
+4. `runs.keepDays` varsayılanı artık 365'tir; local.json'da 35 yazıyorsa kaldırın ya da 365 yapın.
+
 ## Doğrulanması gerekenler (gerçek QRS'te)
 
+- QMC task sayfası adresi (`qmcTaskUrl`, varsayılan `{qmc}/reloadtask/edit/{id}`).
 - Zamanlama özeti `incrementOption` değerlerini 0 bir kez, 1 saatlik, 2 günlük, 3 haftalık, 4 aylık, 5 özel kabul eder.
 - `ruleState` 1 başarılı, 2 başarısız olarak yorumlanır.
 - `executionresult` durum kodları: 1 tetiklendi, 2 başladı, 3 kuyrukta, 10 yeniden deneniyor (hepsi çalışıyor sayılır), 7 başarılı, 8/11 hata, 6 iptal (hata),
