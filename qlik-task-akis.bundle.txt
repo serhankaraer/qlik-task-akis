@@ -7951,7 +7951,7 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
   Ortak ortam varsayılanları `ortamVarsayilan` altındadır.
 - `cacheMinutes`: o ortamın task/tetikleyici önbellek süresi (dk). Üst çubukta QRS'ten son okuma zamanı ve
   önbellek süresi görünür; **⟳ Yenile** hemen okur. 0: yalnız açılışta ve Yenile ile.
-- `runsPollSeconds`: çalışma sonuçlarının (`/qrs/executionresult/full`) okunma aralığı (varsayılan 60 sn).
+- `runsPollSeconds`: çalışma sonuçlarının (`/qrs/executionresult/full`) okunma aralığı (varsayılan 300 sn = 5 dk). Bir task bu aralıkta 4'ten çok çalışırsa aradaki çalışmalar geçmişe girmez.
   QRS her task için yalnız son ~4 çalışmayı tuttuğu için uygulama sonuçları kendisi biriktirir:
   `server/data/<ortam>/runs.json`, `runs.keepDays` (varsayılan 35) gün saklanır. Geçmiş zaman sorgusu bu birikime dayanır;
   uygulamanın çalışmaya başlamasından önceki anlar "bilinmiyor" görünür.
@@ -8127,7 +8127,7 @@ QMC > Certificates > Export (Platform-independent PEM, şifresiz) ile alınan `r
   },
   "ortamVarsayilan": {
     "cacheMinutes": 10,
-    "runsPollSeconds": 60,
+    "runsPollSeconds": 300,
     "zenaTags": [
       "Zena"
     ],
@@ -8139,7 +8139,7 @@ QMC > Certificates > Export (Platform-independent PEM, şifresiz) ile alınan `r
       "timeoutMs": 15000,
       "rejectUnauthorized": false
     },
-    "_aciklama": "Her ortama uygulanan varsayılanlar. cacheMinutes: task/tetikleyici önbelleği (dk). runsPollSeconds: çalışma sonuçlarını okuma aralığı (sn; QRS task başına yalnız son ~4 çalışmayı tuttuğu için 60 sn önerilir). zenaTags: QMC'de Zena'dan tetiklenen task'lara verilen tag adları. complexDepth: bu katmandan derin zincirler 'karmaşık yükleme' bilgisi alır. flowLimitMinutes: genel akış süresi limiti (dk); seçilen andan önceki son başarılı akışta zincirin ilk task'ının başlangıcından app'in yüklemesinin bitişine kadar geçen süre bunu aşarsa 'çok uzun yükleme' işaretlenir (0 = kapalı). mashup.configUrl: IIS'teki APP_ID_CONFIG dosyasının adresi (kimlik doğrulamasız) ya da yerel yol."
+    "_aciklama": "Her ortama uygulanan varsayılanlar. cacheMinutes: task/tetikleyici önbelleği (dk). runsPollSeconds: çalışma sonuçlarını okuma aralığı (sn, varsayılan 300 = 5 dk; QRS task başına yalnız son ~4 çalışmayı tuttuğu için bir task 5 dk içinde 4'ten çok çalışırsa aradakiler kaçar). zenaTags: QMC'de Zena'dan tetiklenen task'lara verilen tag adları. complexDepth: bu katmandan derin zincirler 'karmaşık yükleme' bilgisi alır. flowLimitMinutes: genel akış süresi limiti (dk); seçilen andan önceki son başarılı akışta zincirin ilk task'ının başlangıcından app'in yüklemesinin bitişine kadar geçen süre bunu aşarsa 'çok uzun yükleme' işaretlenir (0 = kapalı). mashup.configUrl: IIS'teki APP_ID_CONFIG dosyasının adresi (kimlik doğrulamasız) ya da yerel yol."
   },
   "ortamlar": [
     {
@@ -10737,7 +10737,7 @@ export function loadConfig(overrides: unknown = {}): AppConfig {
       ad: String(merged.ad ?? id),
       qrs,
       cacheMinutes: Number(e.GRAPH_CACHE_MINUTES ?? merged.cacheMinutes ?? 10),
-      runsPollSeconds: Number(merged.runsPollSeconds ?? 60),
+      runsPollSeconds: Number(merged.runsPollSeconds ?? 300),
       mashup,
       zenaTags: (merged.zenaTags ?? ['Zena']).map(String),
       complexDepth: Number(merged.complexDepth ?? 4),
@@ -13362,7 +13362,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
   useEffect(() => {
     void loadStatus();
     if (atInput) return;
-    const t = setInterval(() => void loadStatus(), Math.max(15, oc.runsPollSeconds || 60) * 1000);
+    const t = setInterval(() => void loadStatus(), Math.max(15, oc.runsPollSeconds || 300) * 1000);
     return () => clearInterval(t);
   }, [loadStatus, atInput, oc.runsPollSeconds, resp?.updatedAt]);
   useEffect(() => {

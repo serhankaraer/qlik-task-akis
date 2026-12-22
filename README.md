@@ -64,7 +64,7 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
   Ortak ortam varsayılanları `ortamVarsayilan` altındadır.
 - `cacheMinutes`: o ortamın task/tetikleyici önbellek süresi (dk). Üst çubukta QRS'ten son okuma zamanı ve
   önbellek süresi görünür; **⟳ Yenile** hemen okur. 0: yalnız açılışta ve Yenile ile.
-- `runsPollSeconds`: çalışma sonuçlarının (`/qrs/executionresult/full`) okunma aralığı (varsayılan 60 sn).
+- `runsPollSeconds`: çalışma sonuçlarının (`/qrs/executionresult/full`) okunma aralığı (varsayılan 300 sn = 5 dk). Bir task bu aralıkta 4'ten çok çalışırsa aradaki çalışmalar geçmişe girmez.
   QRS her task için yalnız son ~4 çalışmayı tuttuğu için uygulama sonuçları kendisi biriktirir:
   `server/data/<ortam>/runs.json`, `runs.keepDays` (varsayılan 35) gün saklanır. Geçmiş zaman sorgusu bu birikime dayanır;
   uygulamanın çalışmaya başlamasından önceki anlar "bilinmiyor" görünür.
