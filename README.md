@@ -2,13 +2,16 @@
 
 Qlik Sense (on-prem) reload task'ları ile uygulamalar arasındaki **tetikleme zincirlerini** akış olarak gösterir.
 QMC'deki "A bitince B'yi çalıştır" kurallarını QRS'ten okur, hangi task'ın hangi app'i yüklediğini, neyin neyi
-tetiklediğini, zamanlamaları ve kopuk/şüpheli zincirleri tek ekranda gösterir.
+tetiklediğini, zamanlamaları, kopuk/şüpheli zincirleri, zincirin sonundaki **mashup app'lerini** ve seçilen andaki
+**yükleme durumunu** tek ekranda gösterir.
 
-**1. aşama (bu sürüm):** yalnız task ↔ app ilişkisi, statik. Çalışma süreleri yok.
-Sonraki aşamalar: (2) mashup config ve sayfa bilgisinin zincirin sonuna eklenmesi + çalışan task bilgisinin ekranda
-gösterilmesi, (3) app içindeki Script Designer akışlarıyla QVD bazında lineage ve etki analizi.
+**Sürüm 1.1:** birden çok Qlik Sense ortamı, AD girişi ve grup bazlı görünürlük, mashup app'leri (IIS'teki
+`APP_ID_CONFIG`), zaman sorgusu (şimdi ya da seçilen an) ile renklenen kartlar, çalışma geçmişi, app boyutu,
+retry/timeout, Zena etiketi, VE'ye bağlı app'ler, karmaşık yükleme bilgisi, gruplu uyarılar, sürüklenebilir kartlar,
+eğri oklar, boyutlanır/küçülür/tam ekran paneller.
+Sonraki adımlar: mashup kodundan sayfa çıkarma; app içindeki Script Designer akışlarıyla QVD bazında lineage ve etki analizi.
 
-![Zincir görünümü](docs/1-zincir.png)
+![Zincir ve yükleme durumu](docs/02-zincir-durum.png)
 
 ## Hızlı başlangıç
 
@@ -19,71 +22,133 @@ npm ci                     # lock dosyasındaki sürümler (Script Designer ile 
 npm test                   # web (vitest) + server (jest)
 npm run build              # arayüz server/public'e, sunucu server/dist'e
 
-# Qlik olmadan, örnek veriyle:
-npm run start:mock         # http://localhost:3200
+# Qlik olmadan, örnek veriyle (iki ortam, örnek mashup config, örnek kullanıcılar):
+npm run start:demo         # http://localhost:3200  →  serhan / deneme (hepsi), ekipa / deneme (yalnız Prod, iki stream)
 
-# Gerçek QRS ile (sertifikalar server/certs altında):
-QRS_URL=https://qlik-sunucu:4242 npm start
+# Gerçek QRS ile: server/config/local.json yazın (aşağıda), sertifikalar server/certs altında
+npm start
 ```
 
-Node 20.11+. Ortama özel ayarları `server/config/local.json` dosyasına yazın (default.json'un üstüne birleşir; bundle
-güncellemesinde korunur):
+Node 20.11+. Ortama özel ayarları `server/config/local.json` dosyasına yazın (`default.json`'un üstüne birleşir; bundle
+güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam değişkeni kullanılabilir.
 
 ```json
 {
   "server": { "port": 3200 },
-  "qrs": {
-    "mode": "qrs",
-    "url": "https://qlik.sirket.local:4242",
-    "userDirectory": "SIRKET",
-    "userId": "svc_qlik"
-  },
-  "graph": { "cacheMinutes": 10 }
+  "qrs": { "userDirectory": "SIRKET", "userId": "svc_qlik" },
+  "ortamlar": [
+    {
+      "id": "prod", "ad": "Prod",
+      "qrs": { "url": "https://qlik-prod.sirket.local:4242", "certDir": "./certs/prod" },
+      "mashup": { "configUrl": "https://mashup.sirket.local/ortak/app-config.js" },
+      "cacheMinutes": 10
+    },
+    {
+      "id": "test", "ad": "Test",
+      "qrs": { "url": "https://qlik-test.sirket.local:4242", "certDir": "./certs/test" },
+      "mashup": { "configUrl": "https://mashup-test.sirket.local/ortak/app-config.js" },
+      "cacheMinutes": 5
+    }
+  ],
+  "auth": {
+    "mode": "ldap",
+    "ldap": { "url": "ldaps://dc01.sirket.local:636", "domain": "SIRKET", "upnSuffix": "sirket.local", "baseDN": "DC=sirket,DC=local" }
+  }
 }
 ```
 
-## QRS bağlantısı
+## Ortamlar (birden çok QRS)
 
-- Adres doğrudan QRS: `https://<sunucu>:4242` (virtual proxy değil).
+- `ortamlar` listesindeki her kayıt ayrı bir Qlik Sense repository'sidir; ekranın üstündeki **Ortam** listesinden seçilir.
+  Ortak QRS ayarları `qrs` altında, ortama özel olanlar her ortamın `qrs` alanında (üstüne yazılır).
+  Ortak ortam varsayılanları `ortamVarsayilan` altındadır.
+- `cacheMinutes`: o ortamın task/tetikleyici önbellek süresi (dk). Üst çubukta QRS'ten son okuma zamanı ve
+  önbellek süresi görünür; **⟳ Yenile** hemen okur. 0: yalnız açılışta ve Yenile ile.
+- `runsPollSeconds`: çalışma sonuçlarının (`/qrs/executionresult/full`) okunma aralığı (varsayılan 60 sn).
+  QRS her task için yalnız son ~4 çalışmayı tuttuğu için uygulama sonuçları kendisi biriktirir:
+  `server/data/<ortam>/runs.json`, `runs.keepDays` (varsayılan 35) gün saklanır. Geçmiş zaman sorgusu bu birikime dayanır;
+  uygulamanın çalışmaya başlamasından önceki anlar "bilinmiyor" görünür.
+- `zenaTags`: Zena'nın tetiklediği task'lara QMC'de verilen tag adları (varsayılan `Zena`, büyük/küçük harf duyarsız).
+  Bu tag'li task'lar "Zena" rozeti alır ve "Tetikleyicisi yok" bilgisinden çıkar.
+- `complexDepth`: bu kadar katmandan derin zincirler "karmaşık yükleme" bilgisi alır (varsayılan 4).
 - Sertifikalar: QMC > Certificates > Export, "Platform-independent PEM", şifresiz. `root.pem`, `client.pem`,
-  `client_key.pem` dosyalarını `server/certs/` klasörüne koyun (git ve bundle dışında kalır).
-- `qrs.userDirectory` / `qrs.userId`: QRS'e hangi kullanıcı adına gidileceği (`X-Qlik-User`). Servis kullanıcınızı
-  yazın; tüm task'ları görme yetkisi olmalı (`INTERNAL\sa_repository` hepsini görür).
-- Sunucu sertifikasının adı bağlanılan adresle uyuşmuyorsa `rejectUnauthorized: false` (varsayılan) kalsın.
-- Ortam değişkenleri: `QRS_MODE` (qrs|mock), `QRS_URL`, `QRS_USER_DIRECTORY`, `QRS_USER_ID`, `QRS_CERT_DIR`,
-  `GRAPH_CACHE_MINUTES`, `PORT`.
+  `client_key.pem`; her ortam için ayrı klasör verilebilir (`certDir`). `*.pem` git ve bundle dışında kalır.
+- Ortam değişkenleri: `PORT`, `CONFIG_FILE`, `AUTH_MODE`, `QRS_MODE` (tüm ortamlar için qrs|mock), `QRS_USER_DIRECTORY`,
+  `QRS_USER_ID`, `QRS_CERT_DIR`, `GRAPH_CACHE_MINUTES`. `QRS_URL` ortak varsayılandır (url'si boş ortamlar kullanır; tek ortamlı kurulum için yeterli).
 
-Okunan uçlar (yalnız GET):
+Okunan QRS uçları (yalnız GET):
 
 | Uç | Ne için |
 |---|---|
-| `/qrs/reloadtask/full` | task, app, stream, tag, özel özellikler, etkin/pasif |
+| `/qrs/reloadtask/full` | task, app, stream, tag, özel özellikler, etkin/pasif, max retries, timeout |
 | `/qrs/externalprogramtask/full` | harici program task'ları (yoksa 404 → boş sayılır) |
 | `/qrs/schemaevent/full` | zamanlı tetikleyiciler |
 | `/qrs/compositeevent/full` | olay tetikleyicileri: koşullar (başarılı/başarısız), AND, zaman penceresi |
+| `/qrs/app/full` | app boyutu (`fileSize`), sahibi, son reload zamanı |
+| `/qrs/executionresult/full` | çalışma sonuçları (durum, başlangıç, bitiş, süre) |
+
+## Mashup app'leri
+
+`mashup.configUrl`, IIS'te kimlik doğrulamasız yayımlanan config dosyasının adresidir (http/https ya da yerel yol).
+Dosyadaki `window.APP_ID_CONFIG = { anahtar: { appId: '...', description: '...' }, ... }` nesnesi **çalıştırılmadan**
+ayrıştırılır (yalnız JS nesne yazımı: tek/çift tırnak, tırnaksız anahtar, yorum, sondaki virgül). Her anahtar mor bir
+düğüm olur ve o app'i yükleyen task'ın sonuna bağlanır. Hiçbir task'ın yüklemediği anahtarlar "Yükleyeni olmayan
+mashup app" bilgisi alır. Değişken adı farklıysa `mashup.variable`. Mashup kodundan sayfa çıkarma sonraki sürümde.
+
+## Giriş ve yetki
+
+- `auth.mode`: `none` (giriş yok, herkes her şeyi görür), `ldap` (Active Directory), `mock` (yalnız deneme).
+- `ldap`: kullanıcı `kullanici`, `SIRKET\kullanici` ya da `kullanici@sirket.local` yazabilir; `kullanici@upnSuffix` ile bind
+  edilir, `baseDN` doluysa `memberOf` grupları okunur. Oturum imzalı çerezle `session.ttlHours` saat sürer
+  (anahtar `server/data/oturum.key`, ilk çalışmada üretilir). Hatalı denemeler kullanıcı başına yavaşlatılır.
+- **Görünürlük** `server/config/yetki.json` ile verilir: AD grubu → görebileceği `ortamlar`, `streamler`, `appler`
+  (id ya da ad). `"*"` hepsi. Birden çok grup birleşir. Dosya değişince yeniden başlatmadan okunur.
+  Kullanıcı yalnız izinli stream/app'lerin task'larını görür; bunlara bağlı harici program task'ları da görünür.
+  Gizlenen task sayısı üst çubukta yazar. Hiçbir gruba uymayan kullanıcı giriş yapar ama hiçbir şey görmez.
+
+```json
+{
+  "gruplar": {
+    "QS_Yonetici": { "ortamlar": ["*"], "streamler": ["*"] },
+    "QS_Ekip_Operasyon": { "ortamlar": ["prod"], "streamler": ["ETL Katmanı", "Mashup - Operasyon"], "appler": [] }
+  }
+}
+```
 
 ## Ekran
 
-- **Üst çubuk:** task/app/tetikleyici sayıları, **Son güncelleme** zamanı (QRS'ten son okuma) ve **⟳ Yenile**.
-  Yenile QRS'i hemen yeniden okur. Ayrıca veri `graph.cacheMinutes` (varsayılan 10 dk) dolunca bir sonraki istekte
-  tazelenir; 0 verilirse yalnız açılışta ve Yenile ile okunur. Okuma hata verirse eski veri, hatayla birlikte gösterilir.
-- **Sol panel:**
-  - *Task'lar:* ad / app adı / id ile arama (Türkçe karakter duyarsız), stream, tag ve tür filtreleri.
-  - *Zincirler:* birbirine bağlı task grupları, başlangıç task'ları, task sayısı ve derinlik. En büyük zincir açılışta gösterilir.
-  - *Uyarılar:* aşağıdaki kontrollerin sonuçları; tıklayınca ilgili task'lar açılır.
-- **Akış:** soldan sağa. Seçilen task için **⬅ Yukarı** (öncüller), **Aşağı ➡** (etkilenenler), **İkisi** ya da **Tüm zincir**.
-  - Yeşil düz ok: başarılı olunca; kırmızı kesikli ok: hata verince; gri noktalı: pasif.
-  - **VE** düğümü: birden çok task'ı bekleyen tetikleyici, altında zaman penceresi (ör. "6 sa").
-  - ⏰ kutusu: task'ın zamanlaması (QMC'deki schedule özeti).
-  - "×2 task" rozeti: aynı app'i birden çok task yüklüyor.
-  - *Pasifleri göster* kapatılırsa pasif task'lar ve onların ötesi gizlenir.
-  - Tek tık: sağda ayrıntı (app id, stream, tag, zamanlama + ham QRS alanları, tetikleyenler, tetiklediği task'lar).
-    Çift tık: o task'a odaklan.
-- Adres çubuğu odakla güncellenir (`#f=<taskId>&m=down`), bağlantı paylaşılabilir.
+![Giriş](docs/01-giris.png)
 
-![Aşağı yönlü görünüm ve ayrıntı](docs/2-asagi-detay.png)
+- **Üst çubuk:** ortam seçimi, **Şimdi / tarih-saat** seçici, sayılar, QRS'ten son okuma zamanı + önbellek süresi,
+  çalışmaların son okunma zamanı, **⟳ Yenile** (graf + mashup config + çalışmalar), kullanıcı ve Çıkış.
+- **Zaman sorgusu:** kartlar seçilen andaki duruma göre renklenir: pastel **yeşil** başarılı, **sarı** çalışıyor,
+  **kırmızı** hatalı, beyaz kayıt yok. Kartın altında o andaki son yüklemenin başlangıcı ve süresi (ya da
+  "…'ten beri" çalışma süresi) yazar. "Şimdi" modunda durumlar `runsPollSeconds` aralığıyla tazelenir.
+- **Oklar** eğri (bezier) ve mavidir: düz = başarılı olunca, kesikli = hata verince, noktalı = pasif.
+  Mor kesikli ok task → mashup app bağıdır.
+- **VE** düğümü: birden çok task'ı bekleyen tetikleyici; altında zaman penceresi ve VE'ye bağlı app sayısı (ℹ).
+  Ayrıntısında VE'den önce bağlanan app'lerin listesi.
+- **Kartlar sürüklenebilir;** konumlar tarayıcıda ortam başına saklanır. Tuvalin sağ üstündeki **⚙** menüsü:
+  *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
+- **Sol panel (Listeler):** Task (arama, stream/tag/tür filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
+  mashup sayısı, "karmaşık yükleme" ve Zena rozetleri), Mashup (anahtar/açıklama/app araması), Uyarı.
+- **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, sahip, son reload, yeniden deneme, zaman aşımı,
+  tag/özel özellikler, zamanlama (+ ham QRS alanları), tetikleyenler, tetikledikleri, beslediği mashup app'leri ve
+  **kayıtlı tüm çalışmalar**.
+- **Alt panel (Çalışmalar):** görünümdeki task'ların seçilen andan önceki 2 sa / 12 sa / 24 sa / 7 gün içindeki
+  çalışmaları, çalışıyor/hatalı süzgeci; satıra tıklayınca task seçilir.
+- **Paneller** Script Designer'daki gibi: kenarlarından sürükleyerek boyutlanır, **–** ile küçülür (şerit olarak kalır,
+  tıklayınca açılır; çift tık da küçültür/açar), **□** ile tam ekran olur. Düzen tarayıcıda saklanır.
+- Sağ tık menüsü tüm ekranda kapalıdır (yalnız metin kutularında kopyala/yapıştır için açık).
+- Adres çubuğu ortam, odak, görünüm ve seçilen zamanla güncellenir (`#o=prod&f=<taskId>&m=down&t=...`), paylaşılabilir.
+
+![Mashup app'i ve yükleyenleri](docs/03-mashup.png)
+![Geçmiş bir an](docs/06-gecmis-zaman.png)
+![Ekip kullanıcısı: yalnız kendi stream'leri](docs/07-ekip-kullanicisi.png)
 
 ### Uyarılar
+
+Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe göre gruplanır; gruplar açılıp kapanır.
 
 | Tür | Önem | Anlamı |
 |---|---|---|
@@ -92,37 +157,45 @@ Okunan uçlar (yalnız GET):
 | Zincirde pasif task | hata/uyarı | tetikleyici etkin ama öncül task pasif; zincir kopuk |
 | Pasif task tetikleniyor | uyarı | tetikleyici etkin, hedef task pasif |
 | Koşulsuz tetikleyici | uyarı | olay tetikleyicisinde hiç koşul yok |
-| Tetikleyicisi yok | bilgi | etkin task'ın etkin zamanlaması ya da olay tetikleyicisi yok; yalnız elle çalışır |
+| Tetikleyicisi yok | bilgi | etkin task'ın etkin zamanlaması ya da olay tetikleyicisi yok ve Zena tag'i de yok |
 | Aynı app'e birden çok task | bilgi | bir app'i birden çok task yüklüyor |
+| Karmaşık yükleme | bilgi | zincir `complexDepth` katmandan derin |
+| Yükleyeni olmayan mashup app | bilgi | config'teki app'i hiçbir task yüklemiyor (ya da app QRS'te yok) |
 
-![Uyarılar](docs/3-uyarilar.png)
+![Gruplu uyarılar](docs/04-uyarilar.png)
 
 ## API
 
 | Uç | Açıklama |
 |---|---|
-| `GET /api/graph` | `{graph, updatedAt, loadMs, source, error?}`: task'lar, VE düğümleri, oklar, zincirler, uyarılar |
-| `POST /api/refresh` | QRS'i hemen yeniden okur, aynı yanıt |
+| `GET /api/me` | giriş türü, kullanıcı, gruplar, görebildiği ortamlar |
+| `POST /api/login` `{kullanici, sifre}` / `POST /api/logout` | oturum |
+| `GET /api/graph?ortam=` | graf (kullanıcının görebildiği kadarı), QRS okuma zamanı, önbellek süresi, mashup okuma zamanı/hatası |
+| `POST /api/refresh?ortam=` | QRS'i, mashup config'i ve çalışmaları hemen yeniden okur |
+| `GET /api/status?ortam=&at=` | seçilen andaki task durumları (`at` ISO; yoksa şimdi) |
+| `GET /api/runs/task?ortam=&taskId=` | bir task'ın kayıtlı tüm çalışmaları |
+| `POST /api/runs/between?ortam=` `{from, to, taskIds}` | alt panel |
 | `GET /api/health` | `{ok:true}` |
 
 Graf tipleri: `server/src/graph/model.ts` (arayüz de aynı dosyayı kullanır).
 
 ## Doğrulanması gerekenler (gerçek QRS'te)
 
-- Zamanlama özeti `incrementOption` değerlerini 0 bir kez, 1 saatlik, 2 günlük, 3 haftalık, 4 aylık, 5 özel kabul eder;
-  haftalık günler `schemaFilterDescription` içindeki 4. alandan okunur. Ayrıntı panelinde ham alanlar da gösterilir;
-  QMC'deki ile uyuşmayan bir özet görürseniz o alanları gönderin, düzeltelim.
+- Zamanlama özeti `incrementOption` değerlerini 0 bir kez, 1 saatlik, 2 günlük, 3 haftalık, 4 aylık, 5 özel kabul eder.
 - `ruleState` 1 başarılı, 2 başarısız olarak yorumlanır.
-- Başlangıç saati QRS'teki `startDate` metninden okunur (saat dilimi ayrıca gösterilir).
+- `executionresult` durum kodları: 1 tetiklendi, 2 başladı, 3 kuyrukta, 10 yeniden deneniyor (hepsi çalışıyor sayılır), 7 başarılı, 8/11 hata, 6 iptal (hata),
+  9 atlandı. Hiç başlamamış (1753 tarihli) kayıtlar alınmaz.
+- `taskSessionTimeout` dakika, `maxRetries` sayı olarak gösterilir.
+- AD: `memberOf` CN adları yetki.json'daki grup adlarıyla birebir (büyük/küçük harf duyarsız) eşleşir.
 
 ## Geliştirme
 
 ```bash
-npm run dev:server         # ts-node, :3200 (QRS_MODE=mock ile örnek veri)
+npm run dev:server         # ts-node, :3200
 npm run dev:web            # vite, :5173 (/api isteklerini :3200'e yönlendirir)
 npm run bundle             # qlik-task-akis.bundle.txt üretir
 ```
 
 Yerleşim bağımlılıksızdır (`web/src/core/layout.ts`, katmanlı Sugiyama benzeri), React Flow (`@xyflow/react`) çizer.
-Kurum içi npm aynası yeni paket sürümlerine 403 verebildiği için ek paket kullanılmadı; sürümler Script Designer'ın
-çalışan lock dosyasından alındı.
+Kurum içi npm aynası yeni paket sürümlerine 403 verebildiği için ek paket olarak yalnız `ldapts` (Script Designer'daki
+sürüm) eklendi; diğer sürümler de Script Designer'ın çalışan lock dosyasından alındı.
