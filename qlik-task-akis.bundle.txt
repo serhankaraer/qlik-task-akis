@@ -9982,7 +9982,8 @@ window.APP_ID_CONFIG = {
  *
  * Kullanım (server klasöründe, "npm run build" sonrası):
  *   cd C:\Works\GenAI\qlik-task-akis\code\server
- *   node ldap-test.js kullanici
+ *   node ldap-test.js kullanici                       (config'teki ldap.url ile)
+ *   node ldap-test.js kullanici ldaps://sunucu:636    (başka bir adresi denemek için)
  */
 const fs = require('fs');
 const path = require('path');
@@ -10007,13 +10008,28 @@ function askHidden(q) {
   if (!user) return console.log('Kullanım: node ldap-test.js <kullanici>');
   const { loadConfig } = require('./dist/config');
   const cfg = loadConfig();
-  const l = cfg.auth.ldap;
+  const l = { ...cfg.auth.ldap };
+  if (process.argv[3]) l.url = process.argv[3];
   console.log('\n1) Ayarlar');
   info(`auth.mode   = ${cfg.auth.mode}`);
   info(`ldap.url    = ${l.url}`);
   info(`domain      = ${l.domain}   upnSuffix = ${l.upnSuffix}`);
   info(`baseDN      = ${l.baseDN || '(boş: gruplar okunmaz, yetki.json eşleşmez)'}`);
-  info(`caFile      = ${l.caFile || '(yok)'}   tlsInsecure = ${!!l.tlsInsecure}`);
+  info(`caFile      = ${l.caFile ? path.resolve(l.caFile) : '(yok)'}   tlsInsecure = ${!!l.tlsInsecure}`);
+  info(`node        = ${process.version}`);
+  if (l.caFile && fs.existsSync(l.caFile)) {
+    const pem = fs.readFileSync(l.caFile, 'utf8');
+    const certs = pem.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) || [];
+    if (!certs.length) bad('caFile içinde PEM sertifika yok (Base-64 değil, DER olabilir)');
+    for (const c of certs) {
+      try {
+        const x = new (require('crypto').X509Certificate)(c);
+        info(`  caFile sertifikası: ${x.subject.replace(/\n/g, ', ')}  ←  veren: ${x.issuer.replace(/\n/g, ', ')}${x.ca ? '  (CA)' : '  (CA DEĞİL: sunucu sertifikası; kök/ara CA gerekir)'}`);
+      } catch (e) {
+        bad(`caFile okunamadı: ${e.message}`);
+      }
+    }
+  }
   info(`yetkiFile   = ${cfg.auth.yetkiFile}`);
   if (cfg.auth.mode !== 'ldap') bad(`auth.mode "ldap" değil; local.json'da "auth": { "mode": "ldap" } olmalı`);
   if (l.caFile && !fs.existsSync(l.caFile)) bad(`caFile bulunamadı: ${path.resolve(l.caFile)} (yol, uygulamanın çalıştığı klasöre göre)`);
@@ -10048,11 +10064,29 @@ function askHidden(q) {
     });
   } else console.log('\n3) TLS yok (ldap://). Şifre açık metin gider; ldaps:// önerilir.');
 
-  const pw = await askHidden(`\n4) ${user} için şifre: `);
   const { Client, InvalidCredentialsError } = require('ldapts');
+  const tlsOptions = secure ? { rejectUnauthorized: !l.tlsInsecure, ...(l.caFile && fs.existsSync(l.caFile) ? { ca: [fs.readFileSync(l.caFile)] } : {}) } : undefined;
+  const detail = (e) => `${e.constructor && e.constructor.name} ${e.code || ''} ${e.message}`;
+
+  console.log('\n3b) LDAP ön testi (şifresiz RootDSE okuma; uygulamanın kullandığı ldapts ve TLS ayarlarıyla)');
+  {
+    const c = new Client({ url: l.url, timeout: l.timeoutMs, connectTimeout: l.timeoutMs, tlsOptions });
+    try {
+      const { searchEntries } = await c.search('', { scope: 'base', filter: '(objectClass=*)', attributes: ['dnsHostName', 'defaultNamingContext', 'supportedLDAPVersion'] });
+      const r = searchEntries[0] || {};
+      ok(`LDAP konuşuyor: dnsHostName=${r.dnsHostName}  defaultNamingContext=${r.defaultNamingContext}`);
+      if (!l.baseDN && r.defaultNamingContext) info(`→ baseDN olarak "${r.defaultNamingContext}" yazabilirsiniz`);
+    } catch (e) {
+      bad(`RootDSE okunamadı: ${detail(e)}`);
+      if (/ECONNRESET|socket hang up/i.test(e.message)) info('→ Bağlantı TLS el sıkışmasından sonra karşı taraftan kesiliyor: bu adres LDAP hizmeti vermiyor (yük dengeleyici/firewall/kurallar). Kurumun LDAPS adresini deneyin: node ldap-test.js <kullanici> ldaps://<ldaps-sunucusu>:636');
+      if (/certificate|self.signed|issuer/i.test(e.message)) info('→ Sertifika: caFile ya da tlsInsecure');
+    }
+    await c.unbind().catch(() => {});
+  }
+
+  const pw = await askHidden(`\n4) ${user} için şifre: `);
   const sam = user.includes('\\') ? user.split('\\')[1] : user.includes('@') ? user.split('@')[0] : user;
   const upn = user.includes('@') ? user : `${sam}@${l.upnSuffix}`;
-  const tlsOptions = secure ? { rejectUnauthorized: !l.tlsInsecure, ...(l.caFile && fs.existsSync(l.caFile) ? { ca: [fs.readFileSync(l.caFile)] } : {}) } : undefined;
   const client = new Client({ url: l.url, timeout: l.timeoutMs, connectTimeout: l.timeoutMs, tlsOptions });
   try {
     info(`bind: ${upn}`);
@@ -10060,7 +10094,7 @@ function askHidden(q) {
     ok('Bind başarılı (kullanıcı adı/şifre doğru)');
   } catch (e) {
     if (e instanceof InvalidCredentialsError) bad(`Kullanıcı adı/şifre reddedildi. AD alt kodu: ${(/data ([0-9a-f]+)/i.exec(e.message) || [])[1] || '-'} (525 kullanıcı yok, 52e şifre yanlış, 532 şifre süresi dolmuş, 533 hesap kapalı, 701 hesap süresi dolmuş, 773 şifre değişmeli, 775 hesap kilitli). upnSuffix doğru mu?`);
-    else bad(`${e.code || ''} ${e.message}`);
+    else bad(`Bind: ${detail(e)}`);
     await client.unbind().catch(() => {});
     return;
   }
