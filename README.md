@@ -109,6 +109,11 @@ mashup app" bilgisi alır. Değişken adı farklıysa `mashup.variable`. Mashup 
   Kullanıcı yalnız izinli stream/app'lerin task'larını görür; bunlara bağlı harici program task'ları da görünür.
   Gizlenen task sayısı üst çubukta yazar. Hiçbir gruba uymayan kullanıcı giriş yapar ama hiçbir şey görmez.
 
+AD girişi sorunlarında `server` klasöründe `node ldap-test.js <kullanici>` çalıştırın (önce `npm run build`). Uygulamanın
+ayarlarıyla ağ, TLS sertifika zinciri, bind (AD alt hata koduyla), gruplar ve yetki.json eşleşmesini adım adım dener;
+şifreyi gizli sorar, yazmaz. "unable to get local issuer certificate" için `auth.ldap.caFile` (kurum CA'sı, PEM, tam yol)
+ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
+
 ```json
 {
   "gruplar": {
