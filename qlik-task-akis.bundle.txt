@@ -8068,14 +8068,12 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 - **Node süzgeci** seçilen ana göre task'ın son (ya da süren) çalışmasının node'una bakar. **Kişi süzgeci** iki
   gruptur: task'ı son değiştiren, app sahibi.
 - **Öncül bekliyor** ile **Scheduler kuyruğunda** ayrıdır. Öncül bekliyor (beyaz, kesikli): zincir yeniden başladı ama
-  bu task'ın önündeki task'lar henüz bitmedi. Scheduler kuyruğunda (turuncu): öncülleri bitti, node'daki en fazla
-  paralel çalışma sınırı dolu olduğu için başlayamıyor. **Kuyrukta** süzgeci ikincisini gösterir; "Çalışıyor"a sayılmaz.
-- **Kuyruk süresi** iki kaynaktan hesaplanır. (1) Qlik'in çalışma kaydına yazdığı durum geçişleri
-  (`executionresult.details`): Triggered ve Queued durumlarında geçen süre. Kaydın `status` alanı son durumu tutar;
-  biten çalışmada 3 (Queued) görünmez. (2) Kayıtta bekleme yoksa ama task, öncülü (VE'de son girişi) bittikten 1 dk'dan
-  uzun süre sonra başladıysa aradaki süre; "≈" ile gösterilir. Öncülü bitmiş, son okumada hâlâ başlamamış task da
-  kuyrukta sayılır (en çok 6 saat; arada başka çalışması varsa sayılmaz). Öncülü olmayan (Zena, zamanlı, elle) task'larda
-  yalnız (1) geçerlidir. Okuma aralığı (`runsPollSeconds`) süreyi değiştirmez, "şu an kuyrukta" bilgisini geciktirir.
+  bu task'ın önündeki task'lar henüz bitmedi. Scheduler kuyruğunda (turuncu): Qlik task'ı tetikledi (Triggered ya da
+  Queued) ama yükleme başlamadı. **Kuyrukta** süzgeci ikincisini gösterir; "Çalışıyor"a sayılmaz.
+- **Kuyruk süresi** yalnız Qlik'in çalışma kaydına yazdığı durum geçişlerinden (`executionresult.details`) hesaplanır:
+  Triggered ve Queued durumlarında geçen süre. Öncülün bitişinden tahmin yapılmaz; geçiş bilgisi olmayan eski kayıtta
+  "-" yazar. Kaydın `status` alanı son durumu tutar; biten çalışmada 3 (Queued) görünmez. Okuma aralığı
+  (`runsPollSeconds`) süreyi değiştirmez, "şu an kuyrukta" bilgisini geciktirir.
 - **Retry** ayrı durumdur (mavi). Task hata alınca Qlik yeni bir çalışma kaydı açar; kaydın ilk geçişi
   "from Retry to Started" olur. **Retry** sütunu ilk denemenin başından bu denemenin başına kadar geçen süredir; "↻2"
   ikinci denemeyi gösterir. Retry kuyruk sayılmaz. **Retry** süzgeci, süren ya da son çalışması retry olan task'ları
@@ -8226,11 +8224,11 @@ Uygulama `CONFIG_FILE` ile bu dosyayı okur (mutlak yol olabilir): `set CONFIG_F
 
 - Zamanlama özeti `incrementOption` değerlerini 0 bir kez, 1 saatlik, 2 günlük, 3 haftalık, 4 aylık, 5 özel kabul eder.
 - `ruleState` 1 başarılı, 2 başarısız olarak yorumlanır.
-- `executionresult` durum kodları: 1 tetiklendi, 2 başladı, 3 kuyrukta, 10 yeniden deneniyor (hepsi çalışıyor sayılır), 7 başarılı, 8/11 hata, 6 iptal (hata),
-  9 atlandı. Hiç başlamamış (1753 tarihli) kayıtlar alınmaz.
+- `executionresult` durum kodları: 1 tetiklendi, 2 başladı, 3 kuyrukta, 10 yeniden deneniyor (hepsi çalışıyor sayılır), 7 başarılı, 8 hata,
+  4/5/6/9/11/12 tamamlanmadı. Hiç başlamamış (1753 tarihli) kayıtlardan yalnız Skipped gibi sonuçlananlar alınır.
 - `modifiedDate` ve `modifiedByUserName` alanları task kaydında gelir.
 - `executionresult/full` yanıtında `details` dizisi "Changing task state …" geçişlerini saatiyle içerir. İçermiyorsa
-  kuyruk yalnız öncülü olan task'larda "≈" ile hesaplanır.
+  kuyruk süresi "-" görünür.
 - `taskSessionTimeout` dakika, `maxRetries` sayı olarak gösterilir.
 - AD: `memberOf` CN adları yetki.json'daki grup adlarıyla birebir (büyük/küçük harf duyarsız) eşleşir.
 
@@ -11799,8 +11797,6 @@ export interface RunRecord {
   trigger?: string;
   /** Qlik'in durum geçişlerinden: kuyrukta bekleme (ms). Yoksa kayıtta geçiş bilgisi yok */
   queueMs?: number;
-  /** queueMs durum geçişlerinden değil, öncülün bitişinden hesaplandı (trigger = öncülün bitişi) */
-  queueApprox?: boolean;
   /** QRS kaydı "Retry"dan başlıyor: hata alan önceki çalışmanın yeniden denemesi */
   retry?: boolean;
   /** kaçıncı deneme (2 = ilk retry); okurken hesaplanır */
@@ -11835,9 +11831,10 @@ export interface FlowStep {
   join?: FlowJoin;
   /** önceki adımın (VE'de son girişin) bitişinden tetiklenmeye */
   triggerMs?: number;
-  /** kuyrukta bekleme; approx ise önceki bitiş ile başlangıç arası (tetiklenme dahil) */
+  /** kuyrukta bekleme (Qlik'in durum geçişlerinden) */
   queueMs: number;
-  approx?: boolean;
+  /** kayıtta durum geçişi yok: kuyruk süresi bilinmiyor */
+  queueUnknown?: boolean;
   /** hata alan önceki denemelerde geçen süre */
   retryMs?: number;
   /** net yükleme */
@@ -12164,7 +12161,7 @@ import type { AppIdEntry } from '../mashup/js-literal';
 import { loadMashupConfig } from '../mashup/mashup-source';
 import { makeSource, type SnapshotSource } from '../qrs/qrs-source';
 import { RunStore } from '../runs/run-store';
-import { flowTiming, incomingGroups, rootsOf, waitingRun, withQueue, type FlowMemo } from '../runs/flow';
+import { flowTiming, incomingGroups, rootsOf, withRetry, type FlowMemo } from '../runs/flow';
 import { statusAt } from '../runs/status';
 
 export const APP_CONFIG = 'APP_CONFIG';
@@ -12343,13 +12340,11 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
     const idx = st.runs.indexFor(t, now);
     const runsOf = (x: string) => idx.forTask(x);
     const memo: FlowMemo = new Map();
-    const known = Date.parse(st.runs.updatedAt ?? '') || now;
     for (const task of taskIds) {
       const s = statusAt(runsOf(task), t, now);
+      if (s.running) s.running = withRetry(s.running, runsOf);
+      if (s.last) s.last = withRetry(s.last, runsOf);
       if (gi) {
-        if (s.running) s.running = withQueue(s.running, gi.groups, runsOf);
-        else if ((s.running = waitingRun(task, t, known, gi.groups, runsOf))) s.state = 'running';
-        if (s.last) s.last = withQueue(s.last, gi.groups, runsOf);
         // zincirin başı bu task'ın son hareketinden sonra yeniden başladıysa: sıra bekliyor (beyaz)
         const mine = s.running?.start ?? s.last?.start ?? '';
         let since = '';
@@ -12383,8 +12378,7 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
   /** Bir task'ın çalışmaları: varsayılan bellekteki son günler; tum=true diskteki tüm geçmiş */
   taskRuns(id: string, taskId: string, tum = false): { runs: RunRecord[]; more: boolean } {
     const st = this.state(id);
-    const gi = this.graphIndex(st);
-    const q = (r: RunRecord) => (gi ? withQueue(r, gi.groups, (x) => st.runs.forTask(x)) : r);
+    const q = (r: RunRecord) => withRetry(r, (x) => st.runs.forTask(x));
     if (tum) return { runs: st.runs.allForTask(taskId).map(q), more: false };
     const hot = [...st.runs.forTask(taskId)].reverse().map(q);
     return { runs: hot, more: st.runs.hasOlder() };
@@ -12395,16 +12389,12 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
     const st = this.state(id);
     const idx = st.runs.indexFor(from, Date.now(), 1, to);
     const out: RunRecord[] = [];
-    const gi = this.graphIndex(st);
     const runsOf = (x: string) => idx.forTask(x);
-    const known = Date.parse(st.runs.updatedAt ?? '') || Date.now();
     for (const t of taskIds) {
-      const w = gi && waitingRun(t, to, known, gi.groups, runsOf);
-      if (w) out.push(w);
       for (const r of runsOf(t)) {
         const s = Date.parse(r.start!);
         const e = r.stop ? Date.parse(r.stop) : Infinity;
-        if (s <= to && e >= from) out.push(gi ? withQueue(r, gi.groups, runsOf) : r);
+        if (s <= to && e >= from) out.push(withRetry(r, runsOf));
       }
     }
     return out.sort((a, b) => Date.parse(b.start!) - Date.parse(a.start!));
@@ -12498,8 +12488,7 @@ function simulate(raw: any, base: number, now: number, fail: Set<string>, tag: s
     started.add(id);
     const dur = /^ZENA/.test(t.name) ? 4_000 : (2 + (hash(id) % 14)) * 60_000 + (hash(id + 'x') % 50) * 1000;
     const ok = !fail.has(t.name);
-    // bu task sırası gelince kayıt açar: beklemesi QRS kaydında görünmez, öncülün bitişinden hesaplanır
-    const start = t.name === 'Olay Detay Dashboard' ? at + 45 * 60_000 : at;
+    const start = at;
     if (start > now) return;
     // tetiklenip çalıştırılmayan (Skipped) ve çalışırken iptal edilen (Aborted) task'lar
     if (t.name === 'İK Panosu' || t.name === 'Bütçe Dashboard') {
@@ -12821,7 +12810,7 @@ export interface QrsSnapshot {
 
 <<<<<<<<<< BUNDLE FILE: server/src/runs/flow.ts >>>>>>>>>>
 import { runBegin } from './queue';
-import { attemptOf, endOf, findLast, lastEnding, retried } from './retry';
+import { attemptOf, findLast } from './retry';
 import type { FlowEdge, FlowGraph, FlowJoin, FlowStep, FlowTiming, RunRecord } from '../graph/model';
 
 /** Tetikleyici bir task'ı tetikledikten sonra hedefin başlamasına kadar beklenebilecek en uzun süre (kuyruk, düğüm yükü) */
@@ -12861,28 +12850,19 @@ type Origin = { head?: RunRecord; start: number; root: string; steps: number; pr
 /** Aynı durum hesabında task'lar arasında paylaşılan önbellek (çalışma kimliği → köken) */
 export type FlowMemo = Map<string, Origin>;
 
-/** Öncül bitişinden bu kadar sonrasına kadar başlamayan task kuyrukta sayılır; daha uzunu kaybolmuş tetiktir */
-const MAX_QUEUE_MS = 6 * 3600_000;
-/** çalışmadan önce başlamışlardan en son biten */
-const before = (run: RunRecord, runsOf: (id: string) => RunRecord[]) => lastEnding(runsOf(run.taskId), (r) => r.start! < run.start!);
-
-/**
- * Bu tetikleyici, `at` anında başlayan çalışmayı başlatmış olabilir mi; olabilirse giriş çalışmaları.
- * final: ardından retry başlayan hata sayılmaz ("hata verince" task'ı beklemede göstermemek için)
- */
-function matchGroup(g: Group, at: number, runsOf: (id: string) => RunRecord[], prev?: RunRecord, final = false): { inputs: Hit[]; missing: string[] } | undefined {
+/** Bu tetikleyici, `at` anında başlayan çalışmayı başlatmış olabilir mi; olabilirse giriş çalışmaları */
+function matchGroup(g: Group, at: number, runsOf: (id: string) => RunRecord[]): { inputs: Hit[]; missing: string[] } | undefined {
   const inputs: Hit[] = [];
   const none: string[] = [];
   for (const src of g.sources) {
     const want = src.state === 'fail' ? 'fail' : 'success';
-    const run = findLast(runsOf(src.taskId), (r) => !!r.stop && r.state === want && Date.parse(r.stop) <= at + 5_000 && !(final && want === 'fail' && retried(r, runsOf)));
+    const run = findLast(runsOf(src.taskId), (r) => !!r.stop && r.state === want && Date.parse(r.stop) <= at + 5_000);
     if (run) inputs.push({ tid: src.taskId, run });
     else none.push(src.taskId);
   }
   if (!inputs.length) return undefined;
   const lastStop = Math.max(...inputs.map((p) => Date.parse(p.run.stop!)));
-  // uzun ara: task scheduler kuyruğunda beklemiş olabilir; tetiklemeden sonra başka çalışması varsa o çalışma karşılamıştır
-  if (lastStop < at - TRIGGER_SLACK_MS && (lastStop < at - MAX_QUEUE_MS || endOf(prev) > lastStop)) return undefined;
+  if (lastStop < at - TRIGGER_SLACK_MS) return undefined;
   if (!g.windowMs) return { inputs, missing: [] };
   const from = lastStop - g.windowMs;
   // pencerede uygun çalışması olmayan giriş: geçmişimiz pencereyi kapsıyorsa VE sağlanmamıştır (task başka yolla başladı)
@@ -12891,55 +12871,15 @@ function matchGroup(g: Group, at: number, runsOf: (id: string) => RunRecord[], p
   return { inputs, missing: none };
 }
 
-/** Öncülün bitişi ile kaydın başı arası bundan uzunsa kuyruk beklemesi sayılır */
-const HIDDEN_QUEUE_MS = 60_000;
-/** yüklemenin başladığı an */
-const loadStart = (r: RunRecord) => (r.trigger && r.queueMs !== undefined ? Date.parse(r.trigger) + r.queueMs : Date.parse(r.start!));
-
-/** `at` anına kadar task'ı başlatması gereken tetiklemenin anı (karşılanmamış en eski tetikleme) */
-function triggeredAt(tid: string, at: number, groups: Map<string, Group[]>, runsOf: (id: string) => RunRecord[], prev?: RunRecord, final = false): number | undefined {
-  let min: number | undefined;
-  for (const g of groups.get(tid) ?? []) {
-    const m = matchGroup(g, at, runsOf, prev, final);
-    if (!m || m.missing.length) continue;
-    const stop = Math.max(...m.inputs.map((p) => Date.parse(p.run.stop!)));
-    if (stop >= endOf(prev) && (min === undefined || stop < min)) min = stop;
-  }
-  return min;
-}
-
 /**
- * Kuyruk süresi QRS kaydında yoksa ya da kayıt ancak task sırası gelince açılmışsa (öncül bittikten çok sonra),
- * bekleme öncülün (VE'de son girişin) bitişinden hesaplanır ve queueApprox ile işaretlenir.
- * Retry ise önceki denemelerde geçen süre eklenir (retryMs, attempt).
+ * Retry ise önceki denemelerde geçen süreyi ekler (attempt, retryMs, firstStart). Retry kuyruktan değil hatadan sonra
+ * başlar: süre, ilk denemenin başından bu denemenin başına kadardır. Değilse kayıt olduğu gibi döner.
  */
-export function withQueue(run: RunRecord, groups: Map<string, Group[]>, runsOf: (id: string) => RunRecord[]): RunRecord {
+export function withRetry(run: RunRecord, runsOf: (id: string) => RunRecord[]): RunRecord {
   const a = attemptOf(run, runsOf);
-  if (a) {
-    // retry kuyruktan değil hatadan sonra başlar: bekleme, ilk denemenin başından bu denemeye kadar geçen süredir
-    const first = a.head && runBegin(withQueue(a.head, groups, runsOf));
-    return { ...run, attempt: a.attempt, ...(first !== undefined && { retryMs: Math.max(0, runBegin(run) - first), firstStart: new Date(first).toISOString() }) };
-  }
-  const begin = runBegin(run);
-  const from = triggeredAt(run.taskId, begin, groups, runsOf, before(run, runsOf));
-  if (from === undefined || from > begin) return run;
-  if (run.queueMs !== undefined && begin - from < HIDDEN_QUEUE_MS) return run;
-  return { ...run, trigger: new Date(from).toISOString(), queueMs: loadStart(run) - from, queueApprox: true };
-}
-
-/**
- * Öncülleri bitmiş ama `at` anında henüz başlamamış task: scheduler kuyruğunda sayılır. QRS kuyruktaki task için
- * kayıt açmamış olabilir; o yüzden kayıt yerine geçici bir "kuyrukta" çalışması üretilir.
- * known: çalışmaların son okunma anı (sonrasında başlamış olabilir, bilinmez).
- */
-export function waitingRun(tid: string, at: number, known: number, groups: Map<string, Group[]>, runsOf: (id: string) => RunRecord[]): RunRecord | undefined {
-  const t = Math.min(at, known);
-  const prev = lastEnding(runsOf(tid), (r) => runBegin(r) <= at);
-  if (endOf(prev) > t) return undefined;
-  const from = triggeredAt(tid, t, groups, runsOf, prev, true);
-  if (from === undefined || t - from < HIDDEN_QUEUE_MS) return undefined;
-  const since = new Date(from).toISOString();
-  return { id: `kuyrukta:${tid}`, taskId: tid, status: 3, state: 'running', start: since, trigger: since, queueMs: 0, queuedSince: since, queueApprox: true };
+  if (!a) return run;
+  const first = a.head && runBegin(a.head);
+  return { ...run, attempt: a.attempt, ...(first !== undefined && { retryMs: Math.max(0, runBegin(run) - first), firstStart: new Date(first).toISOString() }) };
 }
 
 /** Adımın süresini parçalara ayırır; parçaların toplamı önceki adımın bitişinden bu adımın bitişine eşittir */
@@ -12957,26 +12897,17 @@ function step({ tid, run }: Hit, o: Origin): FlowStep {
     base = lastStop;
   }
   const total = Math.max(0, stop - base);
-  const s: FlowStep = { taskId: tid, runId: run.id, start: run.start!, stop: run.stop!, durationMs: run.durationMs, join, queueMs: 0, loadMs: total };
+  const s: FlowStep = { taskId: tid, runId: run.id, start: run.start!, stop: run.stop!, durationMs: run.durationMs, join, queueMs: 0, loadMs: 0 };
+  // kuyruk yalnız Qlik'in durum geçişlerinden bilinir; öncülün bitişinden tahmin edilmez
+  if (run.queueMs === undefined) s.queueUnknown = true;
+  const begin = Math.max(0, runBegin(run) - base);
   // retry: ilk deneme geçmişte yoksa öncülün bitişinden bu denemeye kadar geçen süre önceki denemelere yazılır
-  if (o.head || run.retry) {
-    const delay = o.head ? Math.max(0, runBegin(o.head) - base) : 0;
-    s.triggerMs = Math.min(total, delay < HIDDEN_QUEUE_MS ? delay : 0);
-    s.retryMs = Math.min(total, Math.max(0, runBegin(run) - base)) - s.triggerMs;
-    s.queueMs = Math.min(total - s.triggerMs - s.retryMs, run.queueMs ?? 0);
-    s.loadMs = total - s.triggerMs - s.retryMs - s.queueMs;
-    return s;
-  }
-  // tetiklenme öncülün bitişinden çok sonra kaydedilmişse task o arada scheduler'da sıra beklemiştir
-  if (run.trigger && run.queueMs !== undefined && Date.parse(run.trigger) - base < HIDDEN_QUEUE_MS) {
-    s.triggerMs = Math.min(total, Math.max(0, Date.parse(run.trigger) - base));
-    s.queueMs = Math.min(total - s.triggerMs, run.queueMs);
-    s.loadMs = total - s.triggerMs - s.queueMs;
-  } else {
-    s.approx = true;
-    s.queueMs = Math.min(total, Math.max(0, loadStart(run) - base));
-    s.loadMs = total - s.queueMs;
-  }
+  const retry = !!o.head || !!run.retry;
+  s.triggerMs = Math.min(total, o.head ? Math.max(0, runBegin(o.head) - base) : retry ? 0 : begin);
+  if (retry) s.retryMs = Math.max(0, Math.min(total, begin) - s.triggerMs);
+  const rest = total - s.triggerMs - (s.retryMs ?? 0);
+  s.queueMs = Math.min(rest, run.queueMs ?? 0);
+  s.loadMs = rest - s.queueMs;
   return s;
 }
 
@@ -13002,9 +12933,8 @@ export function flowTiming(taskId: string, at: number, groups: Map<string, Group
     let best: Origin = { head, start: s, root: tid, steps: 1 };
     if (visiting.has(k)) return best;
     visiting.add(k);
-    const prev = before(head ?? run, runsOf);
     for (const g of groups.get(tid) ?? []) {
-      const m = matchGroup(g, s, runsOf, prev);
+      const m = matchGroup(g, s, runsOf);
       for (const p of m?.inputs ?? []) {
         const o = origin(p.tid, p.run);
         if (o.start < best.start) best = { head, start: o.start, root: o.root, steps: o.steps + 1, prev: p, join: g.windowMs ? m : undefined };
@@ -13155,23 +13085,6 @@ export function findLast<T>(a: T[], f: (x: T) => boolean): T | undefined {
 const SKIPPED = 9;
 /** aynı task'ın bir önceki çalışması (atlanan tetikler sayılmaz) */
 export const prevOf = (run: RunRecord, runsOf: RunsOf) => findLast(runsOf(run.taskId), (r) => r.start! < run.start! && r.status !== SKIPPED);
-
-/** bitiş; sürüyorsa sonsuz, çalışma yoksa eksi sonsuz */
-export const endOf = (r?: RunRecord) => (!r ? -Infinity : r.stop ? Date.parse(r.stop) : Infinity);
-
-/** f'ye uyan (daha önce başlamış) çalışmalardan en son biteni: task çalışırken atlanan tetik, süren çalışmayı örtmesin */
-export function lastEnding(runs: RunRecord[], f: (r: RunRecord) => boolean): RunRecord | undefined {
-  const any = findLast(runs, f);
-  if (any?.status !== SKIPPED) return any;
-  const real = findLast(runs, (r) => r.status !== SKIPPED && f(r));
-  return endOf(real) > endOf(any) ? real : any;
-}
-
-/** Hata alan bu çalışmanın ardından retry başladı mı (hata kesinleşmedi) */
-export const retried = (run: RunRecord, runsOf: RunsOf) => {
-  const next = runsOf(run.taskId).find((r) => r.start! > run.start! && r.status !== SKIPPED);
-  return !!next && !!attemptOf(next, runsOf);
-};
 
 /** Durum geçişi saklanmamış eski kayıtta: hatadan hemen sonra başlayan çalışma retry'dır */
 const ESKI_RETRY_MS = 5_000;
@@ -14113,7 +14026,7 @@ describe('zincir başı yeniden başlayınca', () => {
 
 <<<<<<<<<< BUNDLE FILE: server/test/v13.spec.ts >>>>>>>>>>
 import type { RunRecord } from '../src/graph/model';
-import { flowTiming, waitingRun, withQueue, type incomingGroups } from '../src/runs/flow';
+import { flowTiming, withRetry, type incomingGroups } from '../src/runs/flow';
 import { queueInfo } from '../src/runs/queue';
 import { statusAt } from '../src/runs/status';
 import { RunIndex, toRecord } from '../src/runs/run-store';
@@ -14143,7 +14056,7 @@ describe('VE sonrası toplam akış süresi', () => {
     const f = flow([run('a', 0, 20), run('b', 100, 180), run('c', 181, 200), run('d', 202, 210)]);
     expect(f).toMatchObject({ rootTaskId: 'a', steps: 3, durationMs: 210 * DK });
     expect(f.path.map((p) => p.taskId)).toEqual(['a', 'c', 'd']);
-    expect(f.path[1]).toMatchObject({ queueMs: 1 * DK, approx: true, loadMs: 19 * DK, join: { waitMs: 160 * DK, missing: [] } });
+    expect(f.path[1]).toMatchObject({ triggerMs: 1 * DK, queueMs: 0, queueUnknown: true, loadMs: 19 * DK, join: { waitMs: 160 * DK, missing: [] } });
     expect(f.path[1].join!.inputs).toEqual([{ taskId: 'a', stop: T(20) }, { taskId: 'b', stop: T(180) }]);
     // parçaların toplamı = toplam akış süresi
     expect(f.path.reduce((n, p) => n + (p.triggerMs ?? 0) + p.queueMs + p.loadMs + (p.join?.waitMs ?? 0), 0)).toBe(f.durationMs);
@@ -14154,7 +14067,7 @@ describe('VE sonrası toplam akış süresi', () => {
     const f = flow([run('a', 0, 20), run('b', 100, 180), c], 'c');
     expect(f).toMatchObject({ rootTaskId: 'a', durationMs: 230 * DK });
     expect(f.path[1]).toMatchObject({ triggerMs: 0.5 * DK, queueMs: 19.5 * DK, loadMs: 30 * DK });
-    expect(f.path[1].approx).toBeUndefined();
+    expect(f.path[1].queueUnknown).toBeUndefined();
   });
 
   it('girişin çalışması geçmişten eskiyse bulunanla devam eder ve eksik olarak bildirir', () => {
@@ -14168,10 +14081,9 @@ describe('VE sonrası toplam akış süresi', () => {
     expect(flow([run('a', 0, 20, 'fail'), run('b', 900, 950), run('c', 951, 960)], 'c')).toMatchObject({ rootTaskId: 'c', steps: 1 });
   });
 
-  it('son giriş 6 saatten önce bittiyse ya da arada task çalıştıysa bağ kurulmaz', () => {
-    expect(flow([run('a', 0, 20), run('b', 10, 30), run('c', 400, 410)], 'c')).toMatchObject({ rootTaskId: 'c' });
-    expect(flow([run('a', 0, 20), run('b', 10, 30), run('c', 31, 40), run('c', 90, 100)], 'c')).toMatchObject({ rootTaskId: 'c' });
-    expect(flow([run('a', 0, 20), run('b', 10, 30), run('c', 90, 100)], 'c')).toMatchObject({ rootTaskId: 'a' });
+  it('son giriş 10 dk\'dan önce bittiyse bağ kurulmaz', () => {
+    expect(flow([run('a', 0, 20), run('b', 10, 30), run('c', 45, 50)], 'c')).toMatchObject({ rootTaskId: 'c', steps: 1 });
+    expect(flow([run('a', 0, 20), run('b', 10, 30), run('c', 38, 50)], 'c')).toMatchObject({ rootTaskId: 'a' });
   });
 });
 
@@ -14208,39 +14120,12 @@ describe('kuyruk süresi (durum geçişleri)', () => {
   });
 });
 
-describe('QRS kaydında görünmeyen kuyruk (öncülün bitişinden)', () => {
-  type Groups = ReturnType<typeof incomingGroups>;
-  const groups: Groups = new Map([
-    ['a', []],
-    ['b', []],
-    ['c', [{ sources: [{ taskId: 'a', state: 'success' }] }]],
-    ['v', [{ windowMs: 360 * DK, sources: [{ taskId: 'a', state: 'success' }, { taskId: 'b', state: 'success' }] }]],
-  ]);
-  const by = (runs: RunRecord[]) => (t: string) => runs.filter((r) => r.taskId === t).sort((x, y) => (x.start! < y.start! ? -1 : 1));
-  const at = (min: number) => T0 + min * DK;
-
-  it('kayıt ancak sıra gelince açılmışsa bekleme öncülün bitişinden sayılır', () => {
+describe('kuyruk yalnız Qlik kaydından', () => {
+  it('öncülü bittikten çok sonra başlayan çalışmaya tahmini kuyruk eklenmez', () => {
     const late = { ...run('c', 80, 90), trigger: T(80), queueMs: 1000 };
-    const r = withQueue(late, groups, by([run('a', 0, 20), late]));
-    expect(r).toMatchObject({ trigger: T(20), queueMs: 60 * DK + 1000, queueApprox: true });
-  });
-  it('hemen başlayan kesin kayda dokunulmaz; yeniden çalıştırma (rerun) kuyruk sayılmaz', () => {
-    const c1 = { ...run('c', 20.1, 30, 'fail'), trigger: T(20.1), queueMs: 1000 };
-    const c2 = run('c', 80, 90);
-    const runs = by([run('a', 0, 20), c1, c2]);
-    expect(withQueue(c1, groups, runs)).toBe(c1);
-    expect(withQueue(c2, groups, runs)).toBe(c2);
-  });
-  it('öncülü bitmiş ama başlamamış task kuyrukta görünür; başlayınca ya da VE eksikse görünmez', () => {
-    const a = run('a', 0, 20);
-    expect(waitingRun('c', at(50), at(60), groups, by([a]))).toMatchObject({ state: 'running', queuedSince: T(20), queueApprox: true });
-    expect(waitingRun('c', at(20.5), at(60), groups, by([a]))).toBeUndefined();
-    expect(waitingRun('c', at(50), at(20.5), groups, by([a]))).toBeUndefined(); // son okumadan sonrası bilinmez
-    expect(waitingRun('c', at(50), at(60), groups, by([a, run('c', 21, 30)]))).toBeUndefined();
-    expect(waitingRun('c', at(50), at(60), groups, by([a, run('c', 10, 40)]))).toBeUndefined(); // çalışırken gelen tetik kaybolur
-    expect(waitingRun('v', at(50), at(60), groups, by([a]))).toBeUndefined();
-    expect(waitingRun('v', at(50), at(60), groups, by([a, run('b', 0, 30)]))).toMatchObject({ queuedSince: T(30) });
-    expect(waitingRun('a', at(50), at(60), groups, by([a]))).toBeUndefined();
+    const eski = run('c', 80, 90);
+    expect(withRetry(late, () => [late])).toBe(late);
+    expect(withRetry(eski, () => [eski])).toBe(eski);
   });
 });
 
@@ -14263,8 +14148,8 @@ describe('retry (hata sonrası yeniden deneme)', () => {
     expect(c1.retry).toBeUndefined();
     expect(c2).toMatchObject({ id: 'r2', retry: true, queueMs: 0 });
     const runs = by([run('a', 0, 20), c1, c2]);
-    expect(withQueue(c2, groups, runs)).toMatchObject({ attempt: 2, retryMs: 76 * DK, firstStart: T(20), queueMs: 0 });
-    expect(withQueue(c1, groups, runs).attempt).toBeUndefined();
+    expect(withRetry(c2, runs)).toMatchObject({ attempt: 2, retryMs: 76 * DK, firstStart: T(20), queueMs: 0 });
+    expect(withRetry(c1, runs).attempt).toBeUndefined();
   });
 
   it('toplam akış süresi retry\'da sıfırlanmaz, adımda retry ayrı görünür', () => {
@@ -14277,28 +14162,20 @@ describe('retry (hata sonrası yeniden deneme)', () => {
   it('üçüncü deneme ilkine kadar gider; ilk deneme geçmişte yoksa süre verilmez; elle yeniden çalıştırma retry değildir', () => {
     const c3 = { ...run('c', 100, 110), retry: true };
     const orta = { ...run('c', 96, 100, 'fail'), retry: true };
-    expect(withQueue(c3, groups, by([c1, orta, c3]))).toMatchObject({ attempt: 3, retryMs: 80 * DK });
-    const tek = withQueue(c2, groups, by([c2]));
+    expect(withRetry(c3, by([c1, orta, c3]))).toMatchObject({ attempt: 3, retryMs: 80 * DK });
+    const tek = withRetry(c2, by([c2]));
     expect(tek.attempt).toBe(2);
     expect(tek.retryMs).toBeUndefined();
     const f = flowTiming('c', T0 + 10_000 * DK, groups, by([run('a', 0, 95), c2]), 0)!;
     expect(f.path[1]).toMatchObject({ retryMs: 1 * DK, queueMs: 0, loadMs: 136 * DK });
-    expect(f.path[1].approx).toBeUndefined();
     const elle = { ...run('c', 96.02, 110), trigger: T(96.02), queueMs: 0 };
-    expect(withQueue(elle, groups, by([c1, elle])).attempt).toBeUndefined();
+    expect(withRetry(elle, by([c1, elle])).attempt).toBeUndefined();
   });
 
   it('durum geçişi saklanmamış eski kayıtta hatadan hemen sonra başlayan çalışma retry sayılır', () => {
     const e1 = run('c', 20, 96, 'fail');
-    expect(withQueue(run('c', 96, 200), groups, by([e1, run('c', 96, 200)]))).toMatchObject({ attempt: 2, retryMs: 76 * DK });
-    expect(withQueue(run('c', 99, 200), groups, by([e1, run('c', 99, 200)])).attempt).toBeUndefined();
-  });
-
-  it('"hata verince" task\'ı: ardından retry başlayan hata yüzünden kuyrukta görünmez', () => {
-    const g: Groups = new Map([['c', []], ['mail', [{ sources: [{ taskId: 'c', state: 'fail' }] }]]]);
-    const at = T0 + 100 * DK;
-    expect(waitingRun('mail', at, at, g, by([c1, c2]))).toBeUndefined();
-    expect(waitingRun('mail', at, at, g, by([c1]))).toMatchObject({ queuedSince: T(96) });
+    expect(withRetry(run('c', 96, 200), by([e1, run('c', 96, 200)]))).toMatchObject({ attempt: 2, retryMs: 76 * DK });
+    expect(withRetry(run('c', 99, 200), by([e1, run('c', 99, 200)])).attempt).toBeUndefined();
   });
 
   it('daha önce executionID ile saklanmış retry iki kez sayılmaz, hata alan deneme kaybolmaz', () => {
@@ -14340,12 +14217,9 @@ describe('tamamlanmayan çalışmalar (Skipped, Aborted, Error, Reset)', () => {
     expect(statusAt([c, skip(60)], T0 + 70 * DK).state).toBe('skipped');
   });
 
-  it('atlanan tetik kuyruk sayılmaz ve retry zincirini bölmez', () => {
-    const at = T0 + 60 * DK;
-    expect(waitingRun('c', at, at, groups, by([run('a', 0, 20), skip(20.3)]))).toBeUndefined();
-    expect(waitingRun('c', at, at, groups, by([run('a', 0, 20), run('c', 10, 40), skip(20.3)]))).toBeUndefined();
+  it('atlanan tetik retry zincirini bölmez', () => {
     const c2 = { ...run('c', 40, 50), retry: true };
-    expect(withQueue(c2, groups, by([run('c', 10, 40, 'fail'), skip(20), c2]))).toMatchObject({ attempt: 2, retryMs: 30 * DK });
+    expect(withRetry(c2, by([run('c', 10, 40, 'fail'), skip(20), c2]))).toMatchObject({ attempt: 2, retryMs: 30 * DK });
   });
 });
 
@@ -15080,7 +14954,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                   <span title="Zincirin başı yeniden başladı, önündeki task'lar henüz bitmedi">
                     <i className="sw st-pending" /> öncül bekliyor
                   </span>
-                  <span title="Öncülleri bitti; scheduler'daki en fazla paralel çalışma sınırı yüzünden sıra bekliyor">
+                  <span title="Tetiklendi; scheduler'daki en fazla paralel çalışma sınırı yüzünden sıra bekliyor">
                     <i className="sw st-queued" /> scheduler kuyruğunda
                   </span>
                   <span>
@@ -15297,8 +15171,8 @@ function FlowBox({ flow, at, name, onFocus }: { flow: NonNullable<TaskStatusAt['
                       </div>
                     )}
                   </td>
-                  <td className={r.queueMs > 60_000 ? 'orange' : 'muted'} title={r.approx ? 'QRS kaydında bekleme yok; önceki task\'ın bitişi ile yüklemenin başlaması arası' : undefined}>
-                    {r.approx && !i ? '-' : `${r.approx ? '≈ ' : ''}${formatDuration(r.queueMs)}`}
+                  <td className={r.queueMs > 60_000 ? 'orange' : 'muted'} title={r.queueUnknown ? "Bu kayıtta Qlik'in durum geçişleri yok" : undefined}>
+                    {r.queueUnknown ? '-' : formatDuration(r.queueMs)}
                   </td>
                   <td>{formatDuration(r.loadMs)}</td>
                 </tr>
@@ -15394,7 +15268,7 @@ export function Details({ ix, id, ortam, status, at, runsVersion, onFocus }: Pro
                 : yarim
                 ? ` · ${yarim.text}, ${fmtShort(run!.start, at)}`
                 : view === 'queued' && queue
-                ? ` · ${fmtShort((status!.running ?? status!.last)!.trigger, at)}'${queue.approx ? 'de öncülleri bitti' : 'de tetiklendi'}, ${queue.approx ? '≈ ' : ''}${formatDuration(queue.ms)} süredir sıra bekliyor`
+                ? ` · ${fmtShort((status!.running ?? status!.last)!.trigger, at)}'de tetiklendi, ${formatDuration(queue.ms)} süredir sıra bekliyor`
                 : view === 'retry'
                 ? ` · ${run!.attempt}. deneme ${fmtShort(run!.start, at)}'ten beri ${formatDuration(at - Date.parse(run!.start!))}${run!.firstStart ? `; ilk deneme ${fmtShort(run!.firstStart, at)}'de başladı` : ''}`
                 : status?.running
@@ -15448,8 +15322,7 @@ export function Details({ ix, id, ortam, status, at, runsVersion, onFocus }: Pro
             {queue && (
               <>
                 <dt>Kuyruk</dt>
-                <dd title={queue.approx ? "QRS kaydında bekleme yok; öncül task'ın bitişinden hesaplandı" : "Qlik'in durum geçişlerinden: tetiklendikten sonra yüklemenin başlamasını bekleme"}>
-                  {queue.approx && '≈ '}
+                <dd title="Qlik'in durum geçişlerinden: tetiklendikten sonra yüklemenin başlamasını bekleme">
                   {queue.waiting ? <b className="orange">{formatDuration(queue.ms)} süredir kuyrukta</b> : formatDuration(queue.ms)}
                 </dd>
               </>
@@ -15981,8 +15854,8 @@ function RunLine({ s, at }: { s?: TaskStatusAt; at: number }) {
     );
   if (v === 'queued' && q)
     return (
-      <div className="qn-run" title="Öncülleri bitti; scheduler'daki en fazla paralel çalışma sınırı yüzünden sıra bekliyor">
-        ⏸ kuyrukta {q.approx ? '≈ ' : ''}{formatDuration(q.ms)}
+      <div className="qn-run" title="Tetiklendi; scheduler'daki en fazla paralel çalışma sınırı yüzünden sıra bekliyor">
+        ⏸ kuyrukta {formatDuration(q.ms)}
       </div>
     );
   if (v === 'retry')
@@ -16135,8 +16008,7 @@ export function QueueCell({ run, at }: { run: RunRecord; at: number }) {
   const q = queueAt(run, at);
   if (!q) return <td className="muted" title="Bu kayıtta Qlik'in durum geçişleri yok">-</td>;
   return (
-    <td className={q.waiting || q.ms > 60_000 ? 'orange' : 'muted'} title={q.approx ? "QRS kaydında bekleme yok; öncül task'ın bitişi ile yüklemenin başlaması arası" : 'Qlik\'in durum geçişlerinden: tetiklendikten sonra yüklemenin başlamasını bekleme'}>
-      {q.approx && '≈ '}
+    <td className={q.waiting || q.ms > 60_000 ? 'orange' : 'muted'} title="Qlik'in durum geçişlerinden: tetiklendikten sonra yüklemenin başlamasını bekleme">
       {formatDuration(q.ms)}
     </td>
   );
@@ -16341,7 +16213,7 @@ export type StateFilter = '' | 'fail' | 'running' | 'queued' | 'retry' | 'incomp
 const SF: { id: Exclude<StateFilter, ''>; label: string; title: string }[] = [
   { id: 'fail', label: 'Hatalı', title: 'Seçilen ana göre son çalışması hatalı olanlar' },
   { id: 'running', label: 'Çalışıyor', title: 'Seçilen anda yüklemesi sürenler (kuyrukta bekleyenler hariç)' },
-  { id: 'queued', label: 'Kuyrukta', title: 'Öncülleri bitmiş ama scheduler\'daki paralel çalışma sınırı yüzünden başlayamamış olanlar' },
+  { id: 'queued', label: 'Kuyrukta', title: 'Tetiklenmiş ama scheduler\'daki paralel çalışma sınırı yüzünden başlayamamış olanlar' },
   { id: 'retry', label: 'Retry', title: 'Süren ya da son çalışması, hata sonrası yeniden deneme (retry) olanlar' },
   { id: 'incomplete', label: 'Tamamlanmadı', title: 'Tetiklendi ama çalışmadı ya da yarım kaldı: Skipped, Aborted, Error, Reset ve iptal edilmekte olanlar' },
   { id: 'long', label: 'Çok uzun', title: 'Son başarılı akışı toplam süre limitini geçenler' },
@@ -17018,13 +16890,12 @@ export function longFlowWarnings(g: FlowGraph, statuses: Record<string, TaskStat
  * Çalışmanın `at` anına kadarki kuyruk beklemesi. Kayıtta durum geçişi yoksa undefined.
  * Geçmiş bir anda bekleme sürüyor olabilir: tetiklenmeden sonra henüz bekleme süresi dolmamışsa kuyrukta sayılır.
  */
-export function queueAt(r: RunRecord | undefined, at: number): { ms: number; waiting: boolean; approx?: boolean } | undefined {
+export function queueAt(r: RunRecord | undefined, at: number): { ms: number; waiting: boolean } | undefined {
   if (!r?.trigger || r.queueMs === undefined) return undefined;
-  const approx = r.queueApprox;
   const past = at - Date.parse(r.trigger);
-  if (past < r.queueMs) return { ms: Math.max(0, past), waiting: true, approx };
-  if (r.queuedSince && Date.parse(r.queuedSince) <= at) return { ms: r.queueMs + at - Date.parse(r.queuedSince), waiting: true, approx };
-  return { ms: r.queueMs, waiting: false, approx };
+  if (past < r.queueMs) return { ms: Math.max(0, past), waiting: true };
+  if (r.queuedSince && Date.parse(r.queuedSince) <= at) return { ms: r.queueMs + at - Date.parse(r.queuedSince), waiting: true };
+  return { ms: r.queueMs, waiting: false };
 }
 
 /** çalışmanın başı: tetiklenme anı biliniyorsa o */
@@ -17105,9 +16976,9 @@ export function queueWarnings(g: FlowGraph, statuses: Record<string, TaskStatusA
     const run = statuses[t.id]?.running ?? statuses[t.id]?.last;
     const q = queueAt(run, at);
     if (!q || q.ms <= limitMin * 60_000) continue;
-    const when = `${fmtShort(run!.trigger, at)}'${q.approx ? "de öncülü bitti" : 'de tetiklendi'}`;
+    const when = `${fmtShort(run!.trigger, at)}'de tetiklendi`;
     const node = run!.node ? `, ${run!.node}` : '';
-    const ms = `${q.approx ? '≈ ' : ''}${formatDuration(q.ms)}`;
+    const ms = formatDuration(q.ms);
     out.push({
       ms: q.ms,
       w: {

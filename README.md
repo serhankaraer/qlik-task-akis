@@ -181,14 +181,12 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 - **Node süzgeci** seçilen ana göre task'ın son (ya da süren) çalışmasının node'una bakar. **Kişi süzgeci** iki
   gruptur: task'ı son değiştiren, app sahibi.
 - **Öncül bekliyor** ile **Scheduler kuyruğunda** ayrıdır. Öncül bekliyor (beyaz, kesikli): zincir yeniden başladı ama
-  bu task'ın önündeki task'lar henüz bitmedi. Scheduler kuyruğunda (turuncu): öncülleri bitti, node'daki en fazla
-  paralel çalışma sınırı dolu olduğu için başlayamıyor. **Kuyrukta** süzgeci ikincisini gösterir; "Çalışıyor"a sayılmaz.
-- **Kuyruk süresi** iki kaynaktan hesaplanır. (1) Qlik'in çalışma kaydına yazdığı durum geçişleri
-  (`executionresult.details`): Triggered ve Queued durumlarında geçen süre. Kaydın `status` alanı son durumu tutar;
-  biten çalışmada 3 (Queued) görünmez. (2) Kayıtta bekleme yoksa ama task, öncülü (VE'de son girişi) bittikten 1 dk'dan
-  uzun süre sonra başladıysa aradaki süre; "≈" ile gösterilir. Öncülü bitmiş, son okumada hâlâ başlamamış task da
-  kuyrukta sayılır (en çok 6 saat; arada başka çalışması varsa sayılmaz). Öncülü olmayan (Zena, zamanlı, elle) task'larda
-  yalnız (1) geçerlidir. Okuma aralığı (`runsPollSeconds`) süreyi değiştirmez, "şu an kuyrukta" bilgisini geciktirir.
+  bu task'ın önündeki task'lar henüz bitmedi. Scheduler kuyruğunda (turuncu): Qlik task'ı tetikledi (Triggered ya da
+  Queued) ama yükleme başlamadı. **Kuyrukta** süzgeci ikincisini gösterir; "Çalışıyor"a sayılmaz.
+- **Kuyruk süresi** yalnız Qlik'in çalışma kaydına yazdığı durum geçişlerinden (`executionresult.details`) hesaplanır:
+  Triggered ve Queued durumlarında geçen süre. Öncülün bitişinden tahmin yapılmaz; geçiş bilgisi olmayan eski kayıtta
+  "-" yazar. Kaydın `status` alanı son durumu tutar; biten çalışmada 3 (Queued) görünmez. Okuma aralığı
+  (`runsPollSeconds`) süreyi değiştirmez, "şu an kuyrukta" bilgisini geciktirir.
 - **Retry** ayrı durumdur (mavi). Task hata alınca Qlik yeni bir çalışma kaydı açar; kaydın ilk geçişi
   "from Retry to Started" olur. **Retry** sütunu ilk denemenin başından bu denemenin başına kadar geçen süredir; "↻2"
   ikinci denemeyi gösterir. Retry kuyruk sayılmaz. **Retry** süzgeci, süren ya da son çalışması retry olan task'ları
@@ -339,11 +337,11 @@ Uygulama `CONFIG_FILE` ile bu dosyayı okur (mutlak yol olabilir): `set CONFIG_F
 
 - Zamanlama özeti `incrementOption` değerlerini 0 bir kez, 1 saatlik, 2 günlük, 3 haftalık, 4 aylık, 5 özel kabul eder.
 - `ruleState` 1 başarılı, 2 başarısız olarak yorumlanır.
-- `executionresult` durum kodları: 1 tetiklendi, 2 başladı, 3 kuyrukta, 10 yeniden deneniyor (hepsi çalışıyor sayılır), 7 başarılı, 8/11 hata, 6 iptal (hata),
-  9 atlandı. Hiç başlamamış (1753 tarihli) kayıtlar alınmaz.
+- `executionresult` durum kodları: 1 tetiklendi, 2 başladı, 3 kuyrukta, 10 yeniden deneniyor (hepsi çalışıyor sayılır), 7 başarılı, 8 hata,
+  4/5/6/9/11/12 tamamlanmadı. Hiç başlamamış (1753 tarihli) kayıtlardan yalnız Skipped gibi sonuçlananlar alınır.
 - `modifiedDate` ve `modifiedByUserName` alanları task kaydında gelir.
 - `executionresult/full` yanıtında `details` dizisi "Changing task state …" geçişlerini saatiyle içerir. İçermiyorsa
-  kuyruk yalnız öncülü olan task'larda "≈" ile hesaplanır.
+  kuyruk süresi "-" görünür.
 - `taskSessionTimeout` dakika, `maxRetries` sayı olarak gösterilir.
 - AD: `memberOf` CN adları yetki.json'daki grup adlarıyla birebir (büyük/küçük harf duyarsız) eşleşir.
 
