@@ -11,7 +11,7 @@ retry/timeout, Zena etiketi, VE'ye bağlı app'ler, karmaşık yükleme bilgisi,
 eğri oklar, boyutlanır/küçülür/tam ekran paneller.
 **Sürüm 1.2:** 24 saatlik zaman seçici; Script Designer'daki gibi panel düğmeleri ve tam ekran (tuval dahil);
  zincirin başı yeniden başlayınca sırası gelmemiş task'lar beyaz ("öncül bekliyor");
-Hatalı / Çalışıyor / Kuyrukta / Çok uzun süzgeçleri (task, zincir, mashup); toplam akış süresinin açılır adım listesi;
+Hatalı / Çalışıyor / Kuyrukta / Retry / Tamamlanmadı / Çok uzun süzgeçleri (task, zincir, mashup); toplam akış süresinin açılır adım listesi;
 çalışma geçmişi günlük dosyalarda (365 gün, bellekte yalnız son 35 gün); sıkıştırılmış ve önbellekli API yanıtları.
 Kurulum ve güncelleme: [Kurulum ve güncelleme](#kurulum-ve-güncelleme-çalışma-geçmişini-kaybetmeden).
 Sonraki adımlar: mashup kodundan sayfa çıkarma; app içindeki Script Designer akışlarıyla QVD bazında lineage ve etki analizi.
@@ -175,7 +175,7 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
 - **Sol panel (Listeler):** Task (arama, stream/tag/node/kişi/tür filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
   mashup sayısı, "karmaşık yükleme" ve Zena rozetleri), Mashup (anahtar/açıklama/app araması), Uyarı.
-  Task, Zincir ve Mashup sekmelerinin üstünde seçilen ana göre **Hatalı / Çalışıyor / Kuyrukta / Çok uzun** süzgeçleri vardır
+  Task, Zincir ve Mashup sekmelerinin üstünde seçilen ana göre **Hatalı / Çalışıyor / Kuyrukta / Retry / Tamamlanmadı / Çok uzun** süzgeçleri vardır
   (sayılarıyla): zincir, içindeki herhangi bir task uyuyorsa; mashup app, yükleyen task'lardan biri uyuyorsa listelenir.
   "Çok uzun": son başarılı akışı `flowLimitMinutes`'ı geçenler.
 - **Node süzgeci** seçilen ana göre task'ın son (ya da süren) çalışmasının node'una bakar. **Kişi süzgeci** iki
@@ -189,9 +189,28 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   uzun süre sonra başladıysa aradaki süre; "≈" ile gösterilir. Öncülü bitmiş, son okumada hâlâ başlamamış task da
   kuyrukta sayılır (en çok 6 saat; arada başka çalışması varsa sayılmaz). Öncülü olmayan (Zena, zamanlı, elle) task'larda
   yalnız (1) geçerlidir. Okuma aralığı (`runsPollSeconds`) süreyi değiştirmez, "şu an kuyrukta" bilgisini geciktirir.
-- **Toplam** süre her yerde kuyruk dahildir; **Yükleme** kuyruk dışındaki süredir.
+- **Retry** ayrı durumdur (mavi). Task hata alınca Qlik yeni bir çalışma kaydı açar; kaydın ilk geçişi
+  "from Retry to Started" olur. **Retry** sütunu ilk denemenin başından bu denemenin başına kadar geçen süredir; "↻2"
+  ikinci denemeyi gösterir. Retry kuyruk sayılmaz. **Retry** süzgeci, süren ya da son çalışması retry olan task'ları
+  gösterir; süren retry "Çalışıyor"a da girer. Çalışma günlüğünde bitmiş retry'lar da bu süzgeçle bulunur.
+- **Durum grupları.** Qlik'in 13 durumu şu gruplarda gösterilir; tam ad kartta, günlükte ve Ayrıntı'da yazar:
+
+  | Grup | Qlik durumu |
+  |---|---|
+  | Hatalı | FinishedFail |
+  | Çalışıyor | Started (süren retry dahil) |
+  | Kuyrukta | Triggered, Queued |
+  | Retry | Retry |
+  | Tamamlanmadı | Skipped, Aborted, AbortInitiated, Aborting, Error, Reset |
+
+  Skipped: tetiklendi ama çalıştırılmadı (ör. task o sırada zaten çalışıyordu). Task çalışırken atlanan tetik, süren
+  çalışmanın sonucunu örtmez; yalnız Çalışma günlüğünde görünür.
+- **Uyarılar** sekmesinde "Scheduler kuyruğunda bekleme" yanında iki tür daha vardır: "Retry ile yüklendi" (kaçıncı
+  deneme, önceki denemelerde geçen süre) ve "Tamamlanmadı" (nedeniyle).
+- **Toplam** süre her yerde kuyruk ve önceki denemeler dahildir; **Yükleme** bunların dışındaki süredir. Toplam akış
+  süresi de hata alan ilk denemenin başından sayılır.
 - **Kuyruk ayıklama:** `kuyruk-test.js` (repo kökünde), verilen task'ın QRS kayıtlarını durum geçişleriyle yazar.
-- **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, app sahibi, son reload, son değiştiren, node, kuyruk, yeniden deneme, zaman aşımı,
+- **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, app sahibi, son reload, son değiştiren, node, kuyruk, retry, yeniden deneme, zaman aşımı,
   tag/özel özellikler, zamanlama (+ ham QRS alanları), tetikleyenler, tetikledikleri, beslediği mashup app'leri ve
   son 35 günün çalışmaları (daha eskisi düğmeyle).
 - **Seçim yokken** tuval boştur (uygulama böyle açılır); **✕ Seçimi temizle** buna döner. Alt paneldeki çalışma günlüğü
@@ -233,6 +252,8 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 | Yükleyeni olmayan mashup app | bilgi | config'teki app'i hiçbir task yüklemiyor (ya da app QRS'te yok) |
 
 ![Gruplu uyarılar](docs/04-uyarilar.png)
+![Retry](docs/v13-06-retry.png)
+![Tamamlanmadı ve uyarıları](docs/v13-07-tamamlanmadi.png)
 ![Kuyrukta süzgeci](docs/v13-05-kuyrukta-suzgeci.png)
 ![Kuyrukta bekleme uyarıları](docs/v13-04-kuyruk-uyarisi.png)
 
