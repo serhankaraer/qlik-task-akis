@@ -1,7 +1,7 @@
 # qlik-task-akis bundle
 #
 # Geri açmak için: node unbundle.js qlik-task-akis.bundle.txt [hedef-klasör]
-# 65 dosya
+# 62 dosya
 
 <<<<<<<<<< BUNDLE FILE: .gitignore >>>>>>>>>>
 node_modules
@@ -7897,7 +7897,7 @@ tetiklediğini, zamanlamaları, kopuk/şüpheli zincirleri, zincirin sonundaki *
 retry/timeout, Zena etiketi, VE'ye bağlı app'ler, karmaşık yükleme bilgisi, gruplu uyarılar, sürüklenebilir kartlar,
 eğri oklar, boyutlanır/küçülür/tam ekran paneller.
 **Sürüm 1.2:** 24 saatlik zaman seçici; Script Designer'daki gibi panel düğmeleri ve tam ekran (tuval dahil);
-ayrıntıda QMC'ye giden task id bağlantısı; zincirin başı yeniden başlayınca sırası gelmemiş task'lar beyaz ("sırada");
+ zincirin başı yeniden başlayınca sırası gelmemiş task'lar beyaz ("sırada");
 Hatalı / Çalışıyor / Çok uzun süzgeçleri (task, zincir, mashup); toplam akış süresinin açılır adım listesi;
 çalışma geçmişi günlük dosyalarda (365 gün, bellekte yalnız son 35 gün); sıkıştırılmış ve önbellekli API yanıtları.
 Kurulum ve güncelleme: [Kurulum ve güncelleme](#kurulum-ve-güncelleme-çalışma-geçmişini-kaybetmeden).
@@ -7959,13 +7959,6 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
 - `runsPollSeconds`: çalışma sonuçlarının (`/qrs/executionresult/full`) okunma aralığı (varsayılan 300 sn = 5 dk). Bir task bu aralıkta 4'ten çok çalışırsa aradaki çalışmalar geçmişe girmez.
   QRS her task için yalnız son ~4 çalışmayı tuttuğu için uygulama sonuçları kendisi biriktirir (bkz. *Çalışma geçmişi*).
   Geçmiş zaman sorgusu bu birikime dayanır; uygulamanın çalışmaya başlamasından önceki anlar "bilinmiyor" görünür.
-- `qmcUrl`: QMC adresi (boşsa QRS adresinin sunucusundan `https://<sunucu>/qmc` türetilir). `qmcTaskUrl`: ayrıntıdaki
-  task id bağlantısının kalıbı, varsayılan `{qmc}/reloadtasks/{selection}`. QMC bir task'ı açarken QRS'te geçici bir
-  seçim kaydı oluşturur ve adreste onun kimliğini kullanır. `{selection}` yazılıysa bağlantıya tıklanınca uygulama da
-  aynısını yapar (`POST /qrs/selection/reloadtask`) ve QMC'ye yönlendirir; task'ın kendisine dokunmaz. Kalıbın
-  geri kalanını QMC'deki adresle karşılaştırın ya da adresi betiğe verin: `node qmc-id-bul.js "<adres>"`
-  (server klasöründe; yalnız okur).
-  Harici program task'larında bağlantı yoktur.
 - `zenaTags`: Zena'nın tetiklediği task'lara QMC'de verilen tag adları (varsayılan `Zena`, büyük/küçük harf duyarsız).
   Bu tag'li task'lar "Zena" rozeti alır ve "Tetikleyicisi yok" bilgisinden çıkar.
 - `complexDepth`: bu kadar katmandan derin zincirler "karmaşık yükleme" bilgisi alır (varsayılan 4).
@@ -7992,7 +7985,7 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
 - Eski sürümün `data/<ortam>/runs.json` dosyası ilk açılışta günlük dosyalara taşınır ve `runs.json.tasindi` olarak
   yeniden adlandırılır (silinmez; sorun olmazsa sonra silebilirsiniz).
 
-QRS uçları (QMC bağlantısındaki seçim kaydı dışında hepsi yalnız GET):
+Okunan QRS uçları (yalnız GET):
 
 | Uç | Ne için |
 |---|---|
@@ -8002,7 +7995,6 @@ QRS uçları (QMC bağlantısındaki seçim kaydı dışında hepsi yalnız GET)
 | `/qrs/compositeevent/full` | olay tetikleyicileri: koşullar (başarılı/başarısız), AND, zaman penceresi |
 | `/qrs/app/full` | app boyutu (`fileSize`), sahibi, son reload zamanı |
 | `/qrs/executionresult/full` | çalışma sonuçları (durum, başlangıç, bitiş, süre) |
-| `POST /qrs/selection/reloadtask` | yalnız QMC bağlantısına tıklanınca: geçici seçim kaydı |
 
 ## Mashup app'leri
 
@@ -8071,7 +8063,7 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   "Çok uzun": son başarılı akışı `flowLimitMinutes`'ı geçenler.
 - **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, sahip, son reload, yeniden deneme, zaman aşımı,
   tag/özel özellikler, zamanlama (+ ham QRS alanları), tetikleyenler, tetikledikleri, beslediği mashup app'leri ve
-  son 35 günün çalışmaları (daha eskisi düğmeyle). **Task id** bağlantıdır: QMC'de task sayfasını yeni sekmede açar.
+  son 35 günün çalışmaları (daha eskisi düğmeyle).
 - **Alt panel (Çalışmalar):** görünümdeki task'ların seçilen andan önceki 2 sa / 12 sa / 24 sa / 7 gün içindeki
   çalışmaları, çalışıyor/hatalı süzgeci; satıra tıklayınca task seçilir.
 - **Paneller** Script Designer'daki gibi: kenarlarından sürükleyerek boyutlanır; sağ üst köşedeki **«** / **»** ile
@@ -8184,8 +8176,6 @@ Uygulama `CONFIG_FILE` ile bu dosyayı okur (mutlak yol olabilir): `set CONFIG_F
 
 ## Doğrulanması gerekenler (gerçek QRS'te)
 
-- QMC task sayfası adresi (`qmcTaskUrl`, varsayılan `{qmc}/reloadtasks/{selection}`) ve servis kullanıcısının
-  oluşturduğu seçim kaydının başka bir kullanıcının QMC oturumunda açılması.
 - Zamanlama özeti `incrementOption` değerlerini 0 bir kez, 1 saatlik, 2 günlük, 3 haftalık, 4 aylık, 5 özel kabul eder.
 - `ruleState` 1 başarılı, 2 başarısız olarak yorumlanır.
 - `executionresult` durum kodları: 1 tetiklendi, 2 başladı, 3 kuyrukta, 10 yeniden deneniyor (hepsi çalışıyor sayılır), 7 başarılı, 8/11 hata, 6 iptal (hata),
@@ -8243,15 +8233,13 @@ QMC > Certificates > Export (Platform-independent PEM, şifresiz) ile alınan `r
     ],
     "complexDepth": 4,
     "flowLimitMinutes": 120,
-    "qmcUrl": "",
-    "qmcTaskUrl": "{qmc}/reloadtasks/{selection}",
     "mashup": {
       "configUrl": "",
       "variable": "APP_ID_CONFIG",
       "timeoutMs": 15000,
       "rejectUnauthorized": false
     },
-    "_aciklama": "Her ortama uygulanan varsayılanlar. cacheMinutes: task/tetikleyici önbelleği (dk). runsPollSeconds: çalışma sonuçlarını okuma aralığı (sn, varsayılan 300 = 5 dk; QRS task başına yalnız son ~4 çalışmayı tuttuğu için bir task 5 dk içinde 4'ten çok çalışırsa aradakiler kaçar). zenaTags: QMC'de Zena'dan tetiklenen task'lara verilen tag adları. complexDepth: bu katmandan derin zincirler 'karmaşık yükleme' bilgisi alır. flowLimitMinutes: genel akış süresi limiti (dk); seçilen andan önceki son başarılı akışta zincirin ilk task'ının başlangıcından app'in yüklemesinin bitişine kadar geçen süre bunu aşarsa 'çok uzun yükleme' işaretlenir (0 = kapalı). qmcUrl: QMC adresi (boşsa QRS adresinin sunucusundan https://<sunucu>/qmc türetilir); qmcTaskUrl: ayrıntıdaki task id bağlantısı ({qmc}; {selection}: tıklanınca QRS'te oluşturulan geçici seçim kaydı; ya da reloadtask kaydındaki bir alan, ör. {id}); doğru değeri qmc-id-bul.js bulur. mashup.configUrl: IIS'teki APP_ID_CONFIG dosyasının adresi (kimlik doğrulamasız) ya da yerel yol."
+    "_aciklama": "Her ortama uygulanan varsayılanlar. cacheMinutes: task/tetikleyici önbelleği (dk). runsPollSeconds: çalışma sonuçlarını okuma aralığı (sn, varsayılan 300 = 5 dk; QRS task başına yalnız son ~4 çalışmayı tuttuğu için bir task 5 dk içinde 4'ten çok çalışırsa aradakiler kaçar). zenaTags: QMC'de Zena'dan tetiklenen task'lara verilen tag adları. complexDepth: bu katmandan derin zincirler 'karmaşık yükleme' bilgisi alır. flowLimitMinutes: genel akış süresi limiti (dk); seçilen andan önceki son başarılı akışta zincirin ilk task'ının başlangıcından app'in yüklemesinin bitişine kadar geçen süre bunu aşarsa 'çok uzun yükleme' işaretlenir (0 = kapalı). mashup.configUrl: IIS'teki APP_ID_CONFIG dosyasının adresi (kimlik doğrulamasız) ya da yerel yol."
   },
   "ortamlar": [
     {
@@ -8316,7 +8304,7 @@ QMC > Certificates > Export (Platform-independent PEM, şifresiz) ile alınan `r
   "_aciklama": "Örnek veriyle deneme: npm run start:demo (CONFIG_FILE=config/demo.json). İki ortam, örnek mashup config ve örnek kullanıcılar (serhan/deneme: hepsi; ekipa/deneme: yalnız Prod'da ETL + Operasyon stream'leri).",
   "qrs": { "mode": "mock" },
   "ortamlar": [
-    { "id": "prod", "ad": "Prod", "flowLimitMinutes": 25, "qmcUrl": "https://qlik-sunucu/qmc", "mashup": { "configUrl": "./fixtures/demo-mashup-config.js" } },
+    { "id": "prod", "ad": "Prod", "flowLimitMinutes": 25, "mashup": { "configUrl": "./fixtures/demo-mashup-config.js" } },
     { "id": "test", "ad": "Test", "cacheMinutes": 5, "qrs": { "mockFail": { "today": [], "yesterday": ["02_TRN_Olay"] } }, "mashup": { "configUrl": "./fixtures/demo-mashup-config.js" } }
   ],
   "auth": { "mode": "mock" }
@@ -10288,81 +10276,6 @@ function askHidden(q) {
 
 <<<<<<<<<< BUNDLE END: server/package.json >>>>>>>>>>
 
-<<<<<<<<<< BUNDLE FILE: server/qmc-id-bul.js >>>>>>>>>>
-/*
- * QMC'nin task sayfasında kullandığı kimliğin QRS'te hangi alanda olduğunu bulur (qlik-task-akis).
- * Uygulamanın kendi ayarlarını ve sertifikasını kullanır; yalnız okur, hiçbir şeyi değiştirmez.
- *
- * Kullanım (server klasöründe, "npm run build" sonrası; CONFIG_FILE kullanıyorsanız önce onu set edin):
- *   node qmc-id-bul.js "<QMC'de task açıkken adres çubuğundaki adres>" [ortam]
- */
-const { loadConfig } = require('./dist/config');
-const { makeSource } = require('./dist/qrs/qrs-source');
-
-const GUID = /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi;
-const UCLAR = ['reloadtask', 'task', 'schemaevent', 'compositeevent', 'executionresult', 'executionsession'];
-
-/** kayıttaki tüm metin alanlarında kimliği arar, alan yollarını döndürür */
-function ara(v, id, yol = '') {
-  if (typeof v === 'string') return v.toLowerCase() === id ? [yol] : [];
-  if (!v || typeof v !== 'object') return [];
-  return Object.entries(v).flatMap(([k, x]) => ara(x, id, yol ? `${yol}.${k}` : k));
-}
-
-(async () => {
-  const adres = process.argv[2] || '';
-  const idler = [...new Set((adres.match(GUID) || []).map((x) => x.toLowerCase()))];
-  if (!idler.length) return console.log('Kullanım: node qmc-id-bul.js "<QMC adresi>" [ortam]\nAdreste kimlik (GUID) bulunamadı.');
-  const cfg = loadConfig();
-  const o = process.argv[3] ? cfg.ortamlar.find((x) => x.id === process.argv[3]) : cfg.ortamlar[0];
-  if (!o) return console.log(`Ortam bulunamadı. Olanlar: ${cfg.ortamlar.map((x) => x.id).join(', ')}`);
-  console.log(`Ortam: ${o.id}  QRS: ${o.qrs.url}`);
-  const src = makeSource(o.qrs);
-  let kalip = adres;
-  let tam = true;
-  for (const id of idler) {
-    console.log(`\nKimlik: ${id}`);
-    let alan;
-    for (const uc of UCLAR) {
-      let r;
-      try {
-        r = await src.get(`/qrs/${uc}/full`);
-      } catch (e) {
-        console.log(`  /qrs/${uc}/full okunamadı: ${e.message}`);
-        continue;
-      }
-      if (r.status !== 200) {
-        console.log(`  /qrs/${uc}/full: HTTP ${r.status}`);
-        continue;
-      }
-      const sayac = new Map();
-      for (const k of JSON.parse(r.text)) for (const yol of ara(k, id)) if (!sayac.has(yol)) sayac.set(yol, k);
-      for (const [yol, k] of sayac) {
-        console.log(`  BULUNDU  /qrs/${uc}/full  alan: ${yol}  kayıt: ${k.name || k.id}  (kayıt id: ${k.id})`);
-        if (uc === 'reloadtask' && !alan) alan = yol;
-      }
-    }
-    if (alan) kalip = kalip.replace(new RegExp(id, 'gi'), `{${alan}}`);
-    else {
-      const s = await src.get(`/qrs/selection/${id}`).catch((e) => ({ status: e.message, text: '' }));
-      if (s.status === 200) {
-        const sec = JSON.parse(s.text);
-        console.log(`  SEÇİM KAYDI: QMC bu kimliği geçici olarak üretmiş. Oluşturan: ${sec.modifiedByUserName || '?'}`);
-        for (const i of sec.items || []) console.log(`    içindeki: ${i.type} ${i.objectID || i.objectId || i.objectid} ${i.objectName || i.objectname || ''}`);
-        kalip = kalip.replace(new RegExp(id, 'gi'), '{selection}');
-      } else {
-        tam = false;
-        console.log(`  reloadtask kaydında yok; /qrs/selection: HTTP ${s.status}`);
-      }
-    }
-  }
-  if (tam) console.log(`\nlocal.json'da ortama yazılacak değer:\n  "qmcTaskUrl": ${JSON.stringify(kalip)}`);
-  else console.log('\nBu çıktıyı ve adresi paylaşın; bağlantı buna göre düzeltilir.');
-  process.exit(0);
-})().catch((e) => (console.error(e.message), process.exit(1)));
-
-<<<<<<<<<< BUNDLE END: server/qmc-id-bul.js >>>>>>>>>>
-
 <<<<<<<<<< BUNDLE FILE: server/src/api/graph.controller.ts >>>>>>>>>>
 import { Body, Controller, Get, HttpException, HttpStatus, Inject, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
@@ -10553,19 +10466,6 @@ export class GraphController {
       const ids = (body?.taskIds ?? []).filter((t) => vis.has(t));
       return { runs: this.ortam.runsBetween(o.id, Date.parse(body.from), Date.parse(body.to), ids).slice(0, 2000) };
     });
-  }
-
-  /** QMC'de task sayfasını açar: seçim kaydı oluşturup yönlendirir */
-  @Get('qmc/task')
-  async qmcTask(@Req() req: Request, @Res() res: Response, @Query('ortam') id: string, @Query('taskId') taskId: string) {
-    const w = this.who(req);
-    const o = this.ortamFor(w, id);
-    const url = await this.wrap(async () => {
-      if (!(await this.visible(w, o.id)).has(taskId)) throw new HttpException({ error: 'Task bulunamadı' }, HttpStatus.NOT_FOUND);
-      return this.ortam.qmcTaskUrl(o.id, taskId);
-    });
-    res.setHeader('Cache-Control', 'no-store');
-    res.redirect(302, url);
   }
 
   @Get('health')
@@ -11031,10 +10931,6 @@ export interface OrtamConfig {
   complexDepth: number;
   /** genel akış süresi limiti (dk): son başarılı akışta zincir başından app'in bitişine kadar geçen süre bunu aşarsa 'çok uzun yükleme'. 0 = kapalı */
   flowLimitMinutes: number;
-  /** QMC adresi (https://sunucu/qmc). Boşsa QRS adresinin sunucusundan türetilir. */
-  qmcUrl: string;
-  /** Ayrıntıdaki task id bağlantısı: {qmc} ve {id} yer tutucuları */
-  qmcTaskUrl: string;
 }
 
 export interface LdapConfig {
@@ -11140,22 +11036,10 @@ export function loadConfig(overrides: unknown = {}): AppConfig {
       zenaTags: (merged.zenaTags ?? ['Zena']).map(String),
       complexDepth: Number(merged.complexDepth ?? 4),
       flowLimitMinutes: Number(merged.flowLimitMinutes ?? 0),
-      qmcUrl: String(merged.qmcUrl || qmcFrom(qrs.url)).replace(/\/+$/, ''),
-      qmcTaskUrl: String(merged.qmcTaskUrl || '{qmc}/reloadtasks/{selection}'),
     };
   });
   cfg.runs = { keepDays: Number(cfg.runs?.keepDays ?? 35), hotDays: Number(cfg.runs?.hotDays ?? 35) };
   return cfg;
-}
-
-/** https://qlik:4242 → https://qlik/qmc */
-function qmcFrom(qrsUrl: string): string {
-  try {
-    const u = new URL(qrsUrl);
-    return `https://${u.hostname}/qmc`;
-  } catch {
-    return '';
-  }
 }
 
 <<<<<<<<<< BUNDLE END: server/src/config.ts >>>>>>>>>>
@@ -11626,8 +11510,6 @@ export interface TaskNode {
   sessionTimeoutMin?: number;
   /** QMC'de Zena etiketi taşıyor: dışarıdan (Zena) tetiklenir */
   zena: boolean;
-  /** QMC task sayfası (yalnız reload task; qmcTaskUrl kalıbından) */
-  qmcUrl?: string;
 }
 
 /** Birden çok önceki task'ı bekleyen (AND) olay tetikleyicisi için birleşme düğümü */
@@ -12088,7 +11970,6 @@ import type { AppIdEntry } from '../mashup/js-literal';
 import { loadMashupConfig } from '../mashup/mashup-source';
 import { makeSource, type SnapshotSource } from '../qrs/qrs-source';
 import { RunStore } from '../runs/run-store';
-import { qmcLink } from '../qrs/qmc-link';
 import { flowTiming, incomingGroups, rootsOf, type FlowMemo } from '../runs/flow';
 import { statusAt } from '../runs/status';
 
@@ -12206,14 +12087,6 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
       if (!st.source) throw new Error(st.sourceError ?? 'QRS kaynağı yok');
       const [snap, mashup] = await Promise.all([st.source.load(), this.loadMashup(st)]);
       const graph = buildGraph(snap, { zenaTags: st.cfg.zenaTags, complexDepth: st.cfg.complexDepth, mashup: mashup.entries });
-      const raw = new Map(snap.reloadTasks.map((t) => [t.id, t]));
-      for (const t of graph.tasks) {
-        const r = raw.get(t.id);
-        // {selection}: kimlik tıklama anında üretilir, bağlantı kendi ucumuza gider
-        t.qmcUrl = st.cfg.qmcTaskUrl.includes('{selection}')
-          ? qmcLink(st.cfg.qmcTaskUrl, st.cfg.qmcUrl, r && { ...r, selection: 'x' }) && `api/qmc/task?ortam=${encodeURIComponent(st.cfg.id)}&taskId=${encodeURIComponent(t.id)}`
-          : qmcLink(st.cfg.qmcTaskUrl, st.cfg.qmcUrl, r);
-      }
       st.current = {
         ortam: st.cfg.id,
         graph,
@@ -12309,15 +12182,6 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
     return res;
   }
 
-  /** QMC task sayfasının adresi; seçim kaydı her çağrıda yeni oluşturulur */
-  async qmcTaskUrl(id: string, taskId: string): Promise<string> {
-    const st = this.state(id);
-    if (!st.source?.createSelection) throw new Error('Örnek veride QMC sayfası açılamaz');
-    const url = qmcLink(st.cfg.qmcTaskUrl, st.cfg.qmcUrl, { id: taskId, selection: await st.source.createSelection(taskId) });
-    if (!url) throw new Error('qmcTaskUrl ayarı geçersiz');
-    return url;
-  }
-
   /** Bir task'ın çalışmaları: varsayılan bellekteki son günler; tum=true diskteki tüm geçmiş */
   taskRuns(id: string, taskId: string, tum = false): { runs: RunRecord[]; more: boolean } {
     const st = this.state(id);
@@ -12347,28 +12211,6 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
 
 <<<<<<<<<< BUNDLE END: server/src/ortam/ortam.service.ts >>>>>>>>>>
 
-<<<<<<<<<< BUNDLE FILE: server/src/qrs/qmc-link.ts >>>>>>>>>>
-/**
- * QMC task sayfası adresi. Kalıpta {qmc} QMC adresi, diğer yer tutucular QRS'in /qrs/reloadtask/full kaydındaki alanlardır:
- * {id}, {operational.id}, ... {selection}: tıklanınca oluşturulan QMC seçim kaydı (bkz. /api/qmc/task). Alan kayıtta yoksa yanlış sayfa açmamak için bağlantı üretilmez.
- */
-export function qmcLink(template: string, qmc: string, raw: object | undefined): string | undefined {
-  if (!raw || !template || (template.includes('{qmc}') && !qmc)) return undefined;
-  let missing = false;
-  const url = template.replace(/\{([^{}]+)\}/g, (_, key: string) => {
-    if (key === 'qmc') return qmc;
-    const v = key.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), raw);
-    if (typeof v !== 'string' && typeof v !== 'number') {
-      missing = true;
-      return '';
-    }
-    return encodeURIComponent(String(v));
-  });
-  return missing ? undefined : url;
-}
-
-<<<<<<<<<< BUNDLE END: server/src/qrs/qmc-link.ts >>>>>>>>>>
-
 <<<<<<<<<< BUNDLE FILE: server/src/qrs/qrs-source.ts >>>>>>>>>>
 import { Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
@@ -12384,8 +12226,6 @@ export interface SnapshotSource {
   load(): Promise<QrsSnapshot>;
   /** Son çalışma sonuçları (QRS task başına yalnız son birkaçını tutar) */
   loadRuns(): Promise<QrsExecutionResult[]>;
-  /** QMC'nin düzenleme sayfası için geçici seçim kaydı oluşturur, kimliğini döndürür */
-  createSelection?(taskId: string): Promise<string>;
 }
 
 /**
@@ -12486,7 +12326,7 @@ function simulate(raw: any, base: number, now: number, fail: Set<string>, tag: s
   return out;
 }
 
-type Getter = (pathAndQuery: string, method?: 'GET' | 'POST') => Promise<{ status: number; text: string }>;
+type Getter = (pathAndQuery: string) => Promise<{ status: number; text: string }>;
 
 /**
  * Gerçek QRS: /full uçları paralel okunur.
@@ -12522,7 +12362,7 @@ export class QrsSource implements SnapshotSource {
       }
     }
     const base = cfg.url.replace(/\/+$/, '');
-    return (pq, method = 'GET') =>
+    return (pq) =>
       new Promise((resolve, reject) => {
         const xrf = crypto.randomBytes(8).toString('hex').slice(0, 16);
         const u = new URL(`${base}${pq}${pq.includes('?') ? '&' : '?'}xrfkey=${xrf}`);
@@ -12530,13 +12370,12 @@ export class QrsSource implements SnapshotSource {
         const req = mod.request(
           u,
           {
-            method,
+            method: 'GET',
             agent,
             timeout: cfg.timeoutMs,
             headers: {
               accept: 'application/json',
               'X-Qlik-Xrfkey': xrf,
-              ...(method === 'POST' ? { 'content-length': '0' } : {}),
               'X-Qlik-User': `UserDirectory=${cfg.userDirectory}; UserId=${cfg.userId}`,
               ...cfg.headers,
             },
@@ -12581,19 +12420,6 @@ export class QrsSource implements SnapshotSource {
       this.list<QrsSnapshot['compositeEvents'][number]>('compositeevent'),
     ]);
     return { apps, reloadTasks, externalProgramTasks, schemaEvents, compositeEvents };
-  }
-
-  /**
-   * QMC bir task'ı açarken QRS'te geçici bir seçim (selection) kaydı oluşturup adreste onun kimliğini kullanır; bu yüzden
-   * aynı task'ın adresi her seferinde değişir. Uygulamanın QRS'e yaptığı tek yazma budur; task'a dokunmaz.
-   */
-  async createSelection(taskId: string): Promise<string> {
-    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(taskId)) throw new Error('Geçersiz task id');
-    const r = await this.get(`/qrs/selection/reloadtask?filter=${encodeURIComponent(`id eq ${taskId}`)}`, 'POST');
-    if (r.status < 200 || r.status > 299) throw new Error(`QRS seçim kaydı oluşturulamadı: HTTP ${r.status}: ${r.text.slice(0, 200)}`);
-    const id = (JSON.parse(r.text) as { id?: string }).id;
-    if (!id) throw new Error('QRS seçim kaydının kimliği dönmedi');
-    return id;
   }
 
   async loadRuns(): Promise<QrsExecutionResult[]> {
@@ -13181,7 +13007,6 @@ describe('API', () => {
         compositeEvents: [],
       };
     },
-    createSelection: async (t: string) => `sec-${t}`,
     async loadRuns() {
       return [{ id: 'r1', taskID: 'a', status: 2, startTime: new Date(now - 60_000).toISOString(), stopTime: '1753-01-01T00:00:00.000Z' }];
     },
@@ -13191,7 +13016,7 @@ describe('API', () => {
     const cfg = loadConfig({
       server: { dataDir: '' },
       ortamlar: [
-        { id: 'prod', ad: 'Prod', qmcUrl: 'https://q/qmc', cacheMinutes: 10, runsPollSeconds: 0 },
+        { id: 'prod', ad: 'Prod', cacheMinutes: 10, runsPollSeconds: 0 },
         { id: 'test', ad: 'Test', cacheMinutes: 10, runsPollSeconds: 0 },
       ],
       auth: { mode: 'mock', yetkiFile: yetki, session: { secret: 'test-anahtar' }, mockUsers: { 'SIRKET\\admin': { sifre: 'x', gruplar: ['Admin'] }, 'SIRKET\\ops': { sifre: 'x', gruplar: ['Ops'] } } },
@@ -13235,17 +13060,6 @@ describe('API', () => {
     expect(g.body.graph.tasks.map((t: { id: string }) => t.id)).toEqual(['a']);
     expect(g.body.hiddenTasks).toBe(1);
     await request(app.getHttpServer()).get('/api/runs/task?ortam=prod&taskId=b').set('Cookie', c).expect(404);
-  });
-
-  it('QMC bağlantısı: seçim kaydı oluşturup yönlendirir; görülmeyen task 404; girişsiz 401', async () => {
-    const http = app.getHttpServer();
-    const c = await login('SIRKET\\ops');
-    const g = await request(http).get('/api/graph?ortam=prod').set('Cookie', c).expect(200);
-    expect(g.body.graph.tasks[0].qmcUrl).toBe('api/qmc/task?ortam=prod&taskId=a');
-    const r = await request(http).get('/' + g.body.graph.tasks[0].qmcUrl).set('Cookie', c).expect(302);
-    expect(r.headers.location).toBe('https://q/qmc/reloadtasks/sec-a');
-    await request(http).get('/api/qmc/task?ortam=prod&taskId=b').set('Cookie', c).expect(404);
-    await request(http).get('/api/qmc/task?ortam=prod&taskId=a').expect(401);
   });
 
   it('durum ve çalışmalar; QRS hatasında eski graf + hata', async () => {
@@ -13372,24 +13186,6 @@ describe('buildGraph', () => {
 
 <<<<<<<<<< BUNDLE END: server/test/build-graph.spec.ts >>>>>>>>>>
 
-<<<<<<<<<< BUNDLE FILE: server/test/qmc-link.spec.ts >>>>>>>>>>
-import { qmcLink } from '../src/qrs/qmc-link';
-
-describe('QMC task bağlantısı', () => {
-  const raw = { id: 'T-1', operational: { id: 'O-1' } };
-  it('kalıptaki alanları QRS kaydından doldurur', () => {
-    expect(qmcLink('{qmc}/reloadtask/edit/{id}', 'https://q/qmc', raw)).toBe('https://q/qmc/reloadtask/edit/T-1');
-    expect(qmcLink('{qmc}/x/{operational.id}?t={id}', 'https://q/qmc', raw)).toBe('https://q/qmc/x/O-1?t=T-1');
-  });
-  it('alan, QMC adresi ya da reload kaydı yoksa bağlantı üretmez', () => {
-    expect(qmcLink('{qmc}/x/{yok.id}', 'https://q/qmc', raw)).toBeUndefined();
-    expect(qmcLink('{qmc}/x/{id}', '', raw)).toBeUndefined();
-    expect(qmcLink('{qmc}/x/{id}', 'https://q/qmc', undefined)).toBeUndefined();
-  });
-});
-
-<<<<<<<<<< BUNDLE END: server/test/qmc-link.spec.ts >>>>>>>>>>
-
 <<<<<<<<<< BUNDLE FILE: server/test/qrs-source.spec.ts >>>>>>>>>>
 import { QrsSource } from '../src/qrs/qrs-source';
 
@@ -13427,16 +13223,6 @@ describe('QrsSource', () => {
     expect(calls.sort()).toEqual(['/qrs/app/full', '/qrs/compositeevent/full', '/qrs/externalprogramtask/full', '/qrs/reloadtask/full', '/qrs/schemaevent/full']);
     expect(s.reloadTasks).toHaveLength(1);
     expect(s.externalProgramTasks).toEqual([]);
-  });
-
-  it('QMC seçim kaydı: POST /qrs/selection/reloadtask; bozuk id reddedilir', async () => {
-    const calls: string[] = [];
-    const src = new QrsSource(cfg, async (pq, m) => (calls.push(`${m} ${decodeURIComponent(pq)}`), { status: 201, text: '{"id":"s1"}' }));
-    const t = '08d12dfd-1000-4013-a013-08d12dfd0013';
-    await expect(src.createSelection(t)).resolves.toBe('s1');
-    expect(calls).toEqual([`POST /qrs/selection/reloadtask?filter=id eq ${t}`]);
-    await expect(src.createSelection("x' or 1 eq 1")).rejects.toThrow(/Geçersiz/);
-    expect(calls).toHaveLength(1);
   });
 
   it('403 açıklayıcı hata verir', async () => {
@@ -14750,15 +14536,7 @@ export function Details({ ix, id, ortam, status, at, runsVersion, onFocus }: Pro
               </>
             )}
             <dt>Task id</dt>
-            <dd className="mono">
-              {t.qmcUrl ? (
-                <a href={t.qmcUrl} target="_blank" rel="noreferrer" title="QMC'de task sayfasını aç">
-                  {t.id} ↗
-                </a>
-              ) : (
-                t.id
-              )}
-            </dd>
+            <dd className="mono">{t.id}</dd>
             {t.tags.length > 0 && (
               <>
                 <dt>Tag</dt>
