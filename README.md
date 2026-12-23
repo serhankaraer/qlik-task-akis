@@ -11,7 +11,7 @@ retry/timeout, Zena etiketi, VE'ye bağlı app'ler, karmaşık yükleme bilgisi,
 eğri oklar, boyutlanır/küçülür/tam ekran paneller.
 **Sürüm 1.2:** 24 saatlik zaman seçici; Script Designer'daki gibi panel düğmeleri ve tam ekran (tuval dahil);
  zincirin başı yeniden başlayınca sırası gelmemiş task'lar beyaz ("sırada");
-Hatalı / Çalışıyor / Çok uzun süzgeçleri (task, zincir, mashup); toplam akış süresinin açılır adım listesi;
+Hatalı / Çalışıyor / Kuyrukta / Çok uzun süzgeçleri (task, zincir, mashup); toplam akış süresinin açılır adım listesi;
 çalışma geçmişi günlük dosyalarda (365 gün, bellekte yalnız son 35 gün); sıkıştırılmış ve önbellekli API yanıtları.
 Kurulum ve güncelleme: [Kurulum ve güncelleme](#kurulum-ve-güncelleme-çalışma-geçmişini-kaybetmeden).
 Sonraki adımlar: mashup kodundan sayfa çıkarma; app içindeki Script Designer akışlarıyla QVD bazında lineage ve etki analizi.
@@ -176,11 +176,13 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
 - **Sol panel (Listeler):** Task (arama, stream/tag/node/kişi/tür filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
   mashup sayısı, "karmaşık yükleme" ve Zena rozetleri), Mashup (anahtar/açıklama/app araması), Uyarı.
-  Task, Zincir ve Mashup sekmelerinin üstünde seçilen ana göre **Hatalı / Çalışıyor / Çok uzun** süzgeçleri vardır
+  Task, Zincir ve Mashup sekmelerinin üstünde seçilen ana göre **Hatalı / Çalışıyor / Kuyrukta / Çok uzun** süzgeçleri vardır
   (sayılarıyla): zincir, içindeki herhangi bir task uyuyorsa; mashup app, yükleyen task'lardan biri uyuyorsa listelenir.
   "Çok uzun": son başarılı akışı `flowLimitMinutes`'ı geçenler.
 - **Node süzgeci** seçilen ana göre task'ın son (ya da süren) çalışmasının node'una bakar. **Kişi süzgeci** iki
   gruptur: task'ı son değiştiren, app sahibi.
+- **Kuyrukta** süzgeci seçilen anda tetiklenmiş ama node'da sıra bekleyen task'ları gösterir; bunlar "Çalışıyor"a
+  sayılmaz. **Toplam** süre her yerde tetiklenmeden bitişe, kuyruk dahildir; **Yükleme** kuyruk dışındaki süredir.
 - **Kuyruk süresi** Qlik'in çalışma kaydına yazdığı durum geçişlerinden hesaplanır (`executionresult.details`):
   Triggered ve Queued durumlarında geçen sürelerin toplamı. Zincir, zamanlama, Zena ve elle başlatmada aynıdır; okuma
   aralığı (`runsPollSeconds`) sonucu değiştirmez, yalnız "şu an kuyrukta" bilgisini geciktirir. Kaydında geçiş olmayan
@@ -188,9 +190,9 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 - **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, app sahibi, son reload, son değiştiren, node, kuyruk, yeniden deneme, zaman aşımı,
   tag/özel özellikler, zamanlama (+ ham QRS alanları), tetikleyenler, tetikledikleri, beslediği mashup app'leri ve
   son 35 günün çalışmaları (daha eskisi düğmeyle).
-- **Seçim yokken** ortada tüm ortamın çalışmaları listelenir (yetkiyle görülebilen task'lar). Uygulama böyle açılır;
+- **Seçim yokken** ortada tüm ortamın **çalışma günlüğü** listelenir (yetkiyle görülebilen task'lar). Uygulama böyle açılır;
   bir seçimden sonra **✕ Seçimi temizle** ile geri dönülür. En çok 20.000 kayıt gelir, aşılırsa en yeniler gösterilir.
-- **Alt panel (Çalışmalar):** bir seçim varken **Görünüm / Tüm ortam** düğmesiyle görünümdeki task'ların seçilen andan önceki 2 sa / 12 sa / 24 sa / 7 gün içindeki
+- **Alt panel (Çalışma günlüğü):** bir seçim varken **Görünüm / Tüm ortam** düğmesiyle görünümdeki task'ların seçilen andan önceki 2 sa / 12 sa / 24 sa / 7 gün içindeki
   ya da tüm ortamdaki çalışmalar; durum (birden çok seçilebilir), task/app adı, node ve kişi süzgeçleri; satıra tıklayınca task seçilir.
 - **Paneller** Script Designer'daki gibi: kenarlarından sürükleyerek boyutlanır; sağ üst köşedeki **«** / **»** ile
   daralır (yanlarda başlığı dikey yazan dar şerit kalır, tıklayınca açılır; çift tık da daraltır/açar), alt panelde
@@ -227,6 +229,7 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 | Yükleyeni olmayan mashup app | bilgi | config'teki app'i hiçbir task yüklemiyor (ya da app QRS'te yok) |
 
 ![Gruplu uyarılar](docs/04-uyarilar.png)
+![Kuyrukta süzgeci](docs/v13-05-kuyrukta-suzgeci.png)
 ![Kuyrukta bekleme uyarıları](docs/v13-04-kuyruk-uyarisi.png)
 
 ## API

@@ -7898,7 +7898,7 @@ retry/timeout, Zena etiketi, VE'ye bağlı app'ler, karmaşık yükleme bilgisi,
 eğri oklar, boyutlanır/küçülür/tam ekran paneller.
 **Sürüm 1.2:** 24 saatlik zaman seçici; Script Designer'daki gibi panel düğmeleri ve tam ekran (tuval dahil);
  zincirin başı yeniden başlayınca sırası gelmemiş task'lar beyaz ("sırada");
-Hatalı / Çalışıyor / Çok uzun süzgeçleri (task, zincir, mashup); toplam akış süresinin açılır adım listesi;
+Hatalı / Çalışıyor / Kuyrukta / Çok uzun süzgeçleri (task, zincir, mashup); toplam akış süresinin açılır adım listesi;
 çalışma geçmişi günlük dosyalarda (365 gün, bellekte yalnız son 35 gün); sıkıştırılmış ve önbellekli API yanıtları.
 Kurulum ve güncelleme: [Kurulum ve güncelleme](#kurulum-ve-güncelleme-çalışma-geçmişini-kaybetmeden).
 Sonraki adımlar: mashup kodundan sayfa çıkarma; app içindeki Script Designer akışlarıyla QVD bazında lineage ve etki analizi.
@@ -8063,11 +8063,13 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
 - **Sol panel (Listeler):** Task (arama, stream/tag/node/kişi/tür filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
   mashup sayısı, "karmaşık yükleme" ve Zena rozetleri), Mashup (anahtar/açıklama/app araması), Uyarı.
-  Task, Zincir ve Mashup sekmelerinin üstünde seçilen ana göre **Hatalı / Çalışıyor / Çok uzun** süzgeçleri vardır
+  Task, Zincir ve Mashup sekmelerinin üstünde seçilen ana göre **Hatalı / Çalışıyor / Kuyrukta / Çok uzun** süzgeçleri vardır
   (sayılarıyla): zincir, içindeki herhangi bir task uyuyorsa; mashup app, yükleyen task'lardan biri uyuyorsa listelenir.
   "Çok uzun": son başarılı akışı `flowLimitMinutes`'ı geçenler.
 - **Node süzgeci** seçilen ana göre task'ın son (ya da süren) çalışmasının node'una bakar. **Kişi süzgeci** iki
   gruptur: task'ı son değiştiren, app sahibi.
+- **Kuyrukta** süzgeci seçilen anda tetiklenmiş ama node'da sıra bekleyen task'ları gösterir; bunlar "Çalışıyor"a
+  sayılmaz. **Toplam** süre her yerde tetiklenmeden bitişe, kuyruk dahildir; **Yükleme** kuyruk dışındaki süredir.
 - **Kuyruk süresi** Qlik'in çalışma kaydına yazdığı durum geçişlerinden hesaplanır (`executionresult.details`):
   Triggered ve Queued durumlarında geçen sürelerin toplamı. Zincir, zamanlama, Zena ve elle başlatmada aynıdır; okuma
   aralığı (`runsPollSeconds`) sonucu değiştirmez, yalnız "şu an kuyrukta" bilgisini geciktirir. Kaydında geçiş olmayan
@@ -8075,9 +8077,9 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 - **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, app sahibi, son reload, son değiştiren, node, kuyruk, yeniden deneme, zaman aşımı,
   tag/özel özellikler, zamanlama (+ ham QRS alanları), tetikleyenler, tetikledikleri, beslediği mashup app'leri ve
   son 35 günün çalışmaları (daha eskisi düğmeyle).
-- **Seçim yokken** ortada tüm ortamın çalışmaları listelenir (yetkiyle görülebilen task'lar). Uygulama böyle açılır;
+- **Seçim yokken** ortada tüm ortamın **çalışma günlüğü** listelenir (yetkiyle görülebilen task'lar). Uygulama böyle açılır;
   bir seçimden sonra **✕ Seçimi temizle** ile geri dönülür. En çok 20.000 kayıt gelir, aşılırsa en yeniler gösterilir.
-- **Alt panel (Çalışmalar):** bir seçim varken **Görünüm / Tüm ortam** düğmesiyle görünümdeki task'ların seçilen andan önceki 2 sa / 12 sa / 24 sa / 7 gün içindeki
+- **Alt panel (Çalışma günlüğü):** bir seçim varken **Görünüm / Tüm ortam** düğmesiyle görünümdeki task'ların seçilen andan önceki 2 sa / 12 sa / 24 sa / 7 gün içindeki
   ya da tüm ortamdaki çalışmalar; durum (birden çok seçilebilir), task/app adı, node ve kişi süzgeçleri; satıra tıklayınca task seçilir.
 - **Paneller** Script Designer'daki gibi: kenarlarından sürükleyerek boyutlanır; sağ üst köşedeki **«** / **»** ile
   daralır (yanlarda başlığı dikey yazan dar şerit kalır, tıklayınca açılır; çift tık da daraltır/açar), alt panelde
@@ -8114,6 +8116,7 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 | Yükleyeni olmayan mashup app | bilgi | config'teki app'i hiçbir task yüklemiyor (ya da app QRS'te yok) |
 
 ![Gruplu uyarılar](docs/04-uyarilar.png)
+![Kuyrukta süzgeci](docs/v13-05-kuyrukta-suzgeci.png)
 ![Kuyrukta bekleme uyarıları](docs/v13-04-kuyruk-uyarisi.png)
 
 ## API
@@ -12715,6 +12718,7 @@ export interface QrsSnapshot {
 <<<<<<<<<< BUNDLE END: server/src/qrs/qrs-types.ts >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: server/src/runs/flow.ts >>>>>>>>>>
+import { runBegin } from './queue';
 import type { FlowEdge, FlowGraph, FlowJoin, FlowStep, FlowTiming, RunRecord } from '../graph/model';
 
 /** Tetikleyici bir task'ı tetikledikten sonra hedefin başlamasına kadar beklenebilecek en uzun süre (kuyruk, düğüm yükü) */
@@ -12759,9 +12763,6 @@ type Origin = { start: number; root: string; steps: number; prev?: Hit; join?: {
 /** Aynı durum hesabında task'lar arasında paylaşılan önbellek (çalışma kimliği → köken) */
 export type FlowMemo = Map<string, Origin>;
 
-/** çalışmanın başı: tetiklenme anı biliniyorsa o (kuyruk beklemesi akışa dahildir) */
-const begin = (r: RunRecord) => Math.min(Date.parse(r.start!), r.trigger ? Date.parse(r.trigger) : Infinity);
-
 /** Bu tetikleyici, `at` anında başlayan çalışmayı başlatmış olabilir mi; olabilirse giriş çalışmaları */
 function matchGroup(g: Group, at: number, runsOf: (id: string) => RunRecord[]): { inputs: Hit[]; missing: string[] } | undefined {
   const inputs: Hit[] = [];
@@ -12786,7 +12787,7 @@ function matchGroup(g: Group, at: number, runsOf: (id: string) => RunRecord[]): 
 /** Adımın süresini parçalara ayırır; parçaların toplamı önceki adımın bitişinden bu adımın bitişine eşittir */
 function step({ tid, run }: Hit, o: Origin): FlowStep {
   const stop = Date.parse(run.stop!);
-  let base = o.prev ? Date.parse(o.prev.run.stop!) : begin(run);
+  let base = o.prev ? Date.parse(o.prev.run.stop!) : runBegin(run);
   let join: FlowJoin | undefined;
   if (o.join) {
     const lastStop = Math.max(...o.join.inputs.map((p) => Date.parse(p.run.stop!)));
@@ -12827,7 +12828,7 @@ export function flowTiming(taskId: string, at: number, groups: Map<string, Group
     const k = run.id;
     const m = memo.get(k);
     if (m) return m;
-    const s = begin(run);
+    const s = runBegin(run);
     let best: Origin = { start: s, root: tid, steps: 1 };
     if (visiting.has(k)) return best;
     visiting.add(k);
@@ -12892,7 +12893,11 @@ export function rootsOf(groups: Map<string, Group[]>): Map<string, string[]> {
 <<<<<<<<<< BUNDLE END: server/src/runs/flow.ts >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: server/src/runs/queue.ts >>>>>>>>>>
+import type { RunRecord } from '../graph/model';
 import type { QrsExecutionDetail } from '../qrs/qrs-types';
+
+/** çalışmanın başı: tetiklenme anı biliniyorsa o (kuyruk beklemesi çalışmaya ve akışa dahildir) */
+export const runBegin = (r: RunRecord) => Math.min(Date.parse(r.start!), r.trigger ? Date.parse(r.trigger) : Infinity);
 
 /**
  * Kuyrukta bekleme, Qlik scheduler'ın çalışma kaydına (executionresult.details) yazdığı durum geçişlerinden hesaplanır:
@@ -13237,10 +13242,11 @@ export class RunStore {
 
 <<<<<<<<<< BUNDLE FILE: server/src/runs/status.ts >>>>>>>>>>
 import type { RunRecord, TaskStatusAt } from '../graph/model';
+import { runBegin } from './queue';
 
 /**
  * Seçilen anda task'ın durumu:
- *  - o anda süren bir çalışma varsa "running" (sarı)
+ *  - o anda süren (ya da kuyrukta bekleyen) bir çalışma varsa "running" (sarı)
  *  - yoksa o andan önce biten son çalışmanın sonucu (yeşil / kırmızı)
  *  - hiç kayıt yoksa "unknown"
  * runs: başlangıca göre sıralı.
@@ -13249,7 +13255,7 @@ export function statusAt(runs: RunRecord[], at: number, now = Date.now()): TaskS
   let running: RunRecord | undefined;
   let last: RunRecord | undefined;
   for (const r of runs) {
-    const s = Date.parse(r.start!);
+    const s = runBegin(r);
     if (s > at) break;
     const e = r.stop ? Date.parse(r.stop) : r.state === 'running' ? Infinity : s;
     if (e > at && (r.state === 'running' || r.stop)) {
@@ -13837,6 +13843,7 @@ describe('zincir başı yeniden başlayınca', () => {
 import type { RunRecord } from '../src/graph/model';
 import { flowTiming, type incomingGroups } from '../src/runs/flow';
 import { queueInfo } from '../src/runs/queue';
+import { statusAt } from '../src/runs/status';
 import { toRecord } from '../src/runs/run-store';
 
 const DK = 60_000;
@@ -13913,6 +13920,11 @@ describe('kuyruk süresi (durum geçişleri)', () => {
     expect(queueInfo(tam.slice(0, 3))).toEqual({ trigger: T(0), queueMs: 2_000, queuedSince: new Date(T0 + 3000).toISOString() });
     const r = toRecord({ id: 'x', taskID: 'c', status: 3, startTime: '1753-01-01T00:00:00.000Z', stopTime: '1753-01-01T00:00:00.000Z', duration: 0, details: tam.slice(0, 3) } as never);
     expect(r).toMatchObject({ state: 'running', start: T(0), queueMs: 2_000 });
+  });
+  it('Qlik başlangıcı kuyruktan sonra yazsa da kuyruktaki an için durum "running"', () => {
+    const r = { ...run('c', 7, 20), trigger: T(0), queueMs: 7 * DK };
+    expect(statusAt([r], T0 + 3 * DK).state).toBe('running');
+    expect(statusAt([r], T0 - 1).state).toBe('unknown');
   });
   it('geçiş ya da tetiklenme kaydı yoksa kesin değer verilmez', () => {
     expect(queueInfo(undefined)).toBeUndefined();
@@ -14249,7 +14261,7 @@ import { EDGE_BLUE, FlowView } from './components/FlowView';
 import { Login } from './components/Login';
 import { RunsPanel } from './components/RunsPanel';
 import { Sidebar } from './components/Sidebar';
-import { ago, fmtTime, indexGraph, longFlowWarnings, queueWarnings, subgraph, type TaskFilter, type ViewMode } from './core/traverse';
+import { ago, fmtTime, indexGraph, isQueued, longFlowWarnings, queueWarnings, subgraph, type TaskFilter, type ViewMode } from './core/traverse';
 import type { Chain, GraphResponse, GraphWarning, MashupNode, StatusResponse } from './core/types';
 import { CollapsedStrip, PanelBtns, Splitter, useLayout } from './ui/Layout';
 
@@ -14478,13 +14490,14 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
   const selName = selected ? (ix?.tasks.get(selected)?.name ?? (ix?.mashups.get(selected) ? 'Mashup app' : ix?.joins.get(selected) ? 'VE birleşmesi' : '')) : '';
   const statuses = status?.statuses ?? {};
   const counts = useMemo(() => {
-    const c = { running: 0, fail: 0, success: 0, pending: 0 };
+    const c = { running: 0, queued: 0, fail: 0, success: 0, pending: 0 };
     for (const id of visibleTasks) {
       const s = statuses[id]?.state;
-      if (s === 'running' || s === 'fail' || s === 'success' || s === 'pending') c[s]++;
+      if (isQueued(statuses[id], at)) c.queued++;
+      else if (s === 'running' || s === 'fail' || s === 'success' || s === 'pending') c[s]++;
     }
     return c;
-  }, [visibleTasks, statuses]);
+  }, [visibleTasks, statuses, at]);
 
   const L = lay.left;
   const R = lay.right;
@@ -14581,7 +14594,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
               <div className="panel left" style={{ width: L.size }}>
                 <PanelBtns side="left" tam={tam === 'left'} onCollapse={() => toggle('left')} onTam={() => maximize('left')} />
                 <div className="ptitle">Listeler</div>
-                <Sidebar graph={g} warnings={warnings} ix={ix} focus={focus} filter={filter} setFilter={setFilter} statuses={statuses} onFocusTask={focusTask} onFocusChain={focusChain} onFocusMashup={focusMashup} onFocusWarning={focusWarning} />
+                <Sidebar graph={g} warnings={warnings} ix={ix} focus={focus} filter={filter} setFilter={setFilter} at={at} statuses={statuses} onFocusTask={focusTask} onFocusChain={focusChain} onFocusMashup={focusMashup} onFocusWarning={focusWarning} />
               </div>
             )}
             {!L.col && <Splitter dir="v" size={L.size} sign={1} collapsed={L.col} onResize={(s) => resize('left', s)} onToggle={() => toggle('left')} title="Sol panel" />}
@@ -14594,7 +14607,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                     </>
                   ) : (
                     <>
-                      <b>Tüm ortam</b> <span className="muted small">akış için soldan seçim yapın</span>
+                      <b>Çalışma günlüğü</b> <span className="muted small">tüm ortam · akış için soldan seçim yapın</span>
                     </>
                   )}
                 </span>
@@ -14618,6 +14631,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                 <span className="muted small">
                   {visibleTasks.length} task
                   {counts.running > 0 && <> · <span className="c-run">{counts.running} çalışıyor</span></>}
+                  {counts.queued > 0 && <> · <span className="orange">{counts.queued} kuyrukta</span></>}
                   {counts.fail > 0 && <> · <span className="c-fail">{counts.fail} hatalı</span></>}
                   {counts.pending > 0 && <> · {counts.pending} sırada</>}
                 </span>
@@ -14680,7 +14694,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
           <div className={`panel bottom ${B.col && tam !== 'bottom' ? 'kapali' : ''}`} style={B.col && tam !== 'bottom' ? undefined : { height: B.size }}>
             <div className="sp-tabs">
               <button className="sp-tab on" onClick={() => B.col && toggle('bottom')} title={B.col ? 'Paneli aç' : undefined}>
-                Çalışmalar
+                Çalışma günlüğü
                 {counts.running > 0 && <span className="side-strip-badge">{counts.running} çalışıyor</span>}
               </button>
               <div className="spacer" />
@@ -14708,7 +14722,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
 <<<<<<<<<< BUNDLE FILE: web/src/components/Details.tsx >>>>>>>>>>
 import { Fragment, useEffect, useState } from 'react';
 import { fetchTaskRuns } from '../api';
-import { fmtDate, fmtShort, fmtTime, formatBytes, formatDuration, formatWindow, queueAt, type GraphIndex } from '../core/traverse';
+import { fmtDate, fmtShort, fmtTime, formatBytes, formatDuration, formatWindow, loadMs, queueAt, totalMs, type GraphIndex } from '../core/traverse';
 import type { FlowEdge, FlowStep, RunRecord, TaskStatusAt } from '../core/types';
 import { STATE_LABEL } from './nodes';
 import { QueueCell } from './QueueCell';
@@ -14755,7 +14769,7 @@ function TaskRuns({ ortam, taskId, version, at }: { ortam: string; taskId: strin
         <tr>
           <th>Başlangıç</th>
           <th>Kuyruk</th>
-          <th>Süre</th>
+          <th title="Kuyruk + yükleme">Toplam</th>
           <th>Node</th>
           <th>Sonuç</th>
         </tr>
@@ -14765,7 +14779,7 @@ function TaskRuns({ ortam, taskId, version, at }: { ortam: string; taskId: strin
           <tr key={r.id} className={Date.parse(r.start!) > at ? 'future' : ''} title={`Bitiş: ${fmtTime(r.stop) || '-'}\nQRS durum kodu: ${r.status}`}>
             <td>{fmtShort(r.start, Date.now())}</td>
             <QueueCell run={r} at={Date.now()} />
-            <td>{r.state === 'running' ? formatDuration(Date.now() - Date.parse(r.start!)) : formatDuration(r.durationMs)}</td>
+            <td title={`Yükleme: ${formatDuration(loadMs(r, Date.now()))}`}>{formatDuration(totalMs(r, Date.now()))}</td>
             <td className="muted">{r.node ?? '-'}</td>
             <td>
               <span className={`pill st-${r.state}`}>{STATE_LABEL[r.state]}</span>
@@ -14784,6 +14798,7 @@ function FlowBox({ flow, at, name, onFocus }: { flow: NonNullable<TaskStatusAt['
   const [open, setOpen] = useState(false);
   const steps = flow.path ?? [];
   const sum = (f: (p: FlowStep) => number) => steps.reduce((n, p) => n + f(p), 0);
+  const flowQueue = sum((p) => (p.approx ? 0 : p.queueMs));
   const otherWait = sum((p) => (p.triggerMs ?? 0) + (p.join?.waitMs ?? 0));
   const link = (id: string) => (
     <a href="#" onClick={(ev) => (ev.preventDefault(), onFocus(id))}>
@@ -14794,6 +14809,7 @@ function FlowBox({ flow, at, name, onFocus }: { flow: NonNullable<TaskStatusAt['
     <div className={`flow-box ${flow.tooLong ? 'long' : ''}`}>
       <div>
         Toplam akış süresi: <b>{formatDuration(flow.durationMs)}</b>
+        {flowQueue >= 1000 && <span className="small"> (kuyruk {formatDuration(flowQueue)})</span>}
         {flow.limitMin ? <span className="small"> · limit {formatDuration(flow.limitMin * 60_000)}</span> : null}
         {flow.tooLong && <b className="red"> · çok uzun yükleme</b>}
         {steps.length > 0 && (
@@ -14812,7 +14828,7 @@ function FlowBox({ flow, at, name, onFocus }: { flow: NonNullable<TaskStatusAt['
               <th>#</th>
               <th>Task</th>
               <th title="Tetiklendikten sonra yüklemenin başlamasını bekleme">Kuyruk</th>
-              <th>Süre</th>
+              <th>Yükleme</th>
             </tr>
           </thead>
           <tbody>
@@ -14870,6 +14886,11 @@ function FlowBox({ flow, at, name, onFocus }: { flow: NonNullable<TaskStatusAt['
                 <td />
               </tr>
             )}
+            <tr className="sum">
+              <td />
+              <td colSpan={2}>Toplam akış (kuyruk dahil)</td>
+              <td>{formatDuration(flow.durationMs)}</td>
+            </tr>
           </tbody>
         </table>
       )}
@@ -14919,14 +14940,16 @@ export function Details({ ix, id, ortam, status, at, runsVersion, onFocus }: Pro
             {t.name} {t.zena && <span className="qn-badge zena">Zena</span>}
           </h3>
           <div className={`status-box st-${status?.state ?? 'unknown'}`}>
-            <b>{STATE_LABEL[status?.state ?? 'unknown']}</b>
+            <b>{queue?.waiting ? 'Kuyrukta' : STATE_LABEL[status?.state ?? 'unknown']}</b>
             <span className="small">
               {status?.pending
                 ? ` · zincirin başı (${name(status.pending.rootTaskId)}) ${fmtShort(status.pending.since, at)}'de yeniden başladı, sıra bekleniyor`
+                : queue?.waiting
+                ? ` · ${fmtShort((status!.running ?? status!.last)!.trigger, at)}'de tetiklendi, ${formatDuration(queue.ms)} süredir sıra bekliyor`
                 : status?.running
                 ? ` · ${fmtShort(status.running.start, at)}'ten beri ${formatDuration(at - Date.parse(status.running.start!))}`
                 : status?.last
-                  ? ` · son yükleme ${fmtShort(status.last.start, at)}, ${formatDuration(status.last.durationMs)}`
+                  ? ` · son yükleme ${fmtShort(status.last.start, at)}, ${formatDuration(totalMs(status.last, at))}`
                   : ' · seçilen anda kayıt yok'}
             </span>
           </div>
@@ -15104,7 +15127,7 @@ export function Details({ ix, id, ortam, status, at, runsVersion, onFocus }: Pro
           })()}
 
           <section>
-            <h4>Çalışmalar</h4>
+            <h4>Çalışma günlüğü</h4>
             <TaskRuns ortam={ortam} taskId={t.id} version={runsVersion} at={at} />
             <p className="small muted">QRS her task için yalnız son birkaç çalışmayı tutar; bu liste uygulamanın kendi biriktirdiği geçmiştir.</p>
           </section>
@@ -15445,7 +15468,7 @@ export function Login({ mode, onDone, message }: { mode: string; onDone: () => v
 
 <<<<<<<<<< BUNDLE FILE: web/src/components/nodes.tsx >>>>>>>>>>
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { fmtShort, formatDuration, formatWindow, queueAt } from '../core/traverse';
+import { fmtShort, formatDuration, formatWindow, queueAt, totalMs } from '../core/traverse';
 import type { JoinNode, MashupNode, TaskNode, TaskStatusAt } from '../core/types';
 
 export const TASK_W = 260;
@@ -15496,7 +15519,7 @@ function RunLine({ s, at }: { s?: TaskStatusAt; at: number }) {
     );
   if (s.state === 'running' && s.running)
     return (
-      <div className="qn-run" title={s.last ? `Önceki: ${fmtShort(s.last.start, at)} · ${formatDuration(s.last.durationMs)} · ${STATE_LABEL[s.last.state]}` : undefined}>
+      <div className="qn-run" title={s.last ? `Önceki: ${fmtShort(s.last.start, at)} · ${formatDuration(totalMs(s.last, at))} · ${STATE_LABEL[s.last.state]}` : undefined}>
         ▶ {fmtShort(s.running.start, at)}'ten beri · {formatDuration(at - Date.parse(s.running.start!))}
       </div>
     );
@@ -15510,7 +15533,7 @@ function RunLine({ s, at }: { s?: TaskStatusAt; at: number }) {
   if (!l) return <div className="qn-run muted">Çalışma kaydı yok</div>;
   return (
     <div className="qn-run" title={`Başlangıç ${l.start}\nBitiş ${l.stop}`}>
-      {l.state === 'fail' ? '✖' : l.state === 'skipped' ? '↷' : '✔'} {fmtShort(l.start, at)} · {formatDuration(l.durationMs)}
+      {l.state === 'fail' ? '✖' : l.state === 'skipped' ? '↷' : '✔'} {fmtShort(l.start, at)} · {formatDuration(totalMs(l, at))}
       {s.flow && s.flow.steps > 1 && <span className="qn-flow"> · akış {formatDuration(s.flow.durationMs)}</span>}
     </div>
   );
@@ -15636,9 +15659,8 @@ import type { RunRecord } from '../core/types';
 export function QueueCell({ run, at }: { run: RunRecord; at: number }) {
   const q = queueAt(run, at);
   if (!q) return <td className="muted" title="Bu kayıtta Qlik'in durum geçişleri yok">-</td>;
-  const net = run.stop && !q.waiting ? `\nKuyruk dışında: ${formatDuration(Math.max(0, Date.parse(run.stop) - Date.parse(run.trigger!) - q.ms))}` : '';
   return (
-    <td className={q.waiting || q.ms > 60_000 ? 'orange' : 'muted'} title={`Tetiklendikten sonra yüklemenin başlamasını bekleme${net}`}>
+    <td className={q.waiting || q.ms > 60_000 ? 'orange' : 'muted'} title="Tetiklendikten sonra yüklemenin başlamasını bekleme">
       {formatDuration(q.ms)}
       {q.waiting && ' ⏳'}
     </td>
@@ -15650,7 +15672,7 @@ export function QueueCell({ run, at }: { run: RunRecord; at: number }) {
 <<<<<<<<<< BUNDLE FILE: web/src/components/RunsPanel.tsx >>>>>>>>>>
 import { useEffect, useMemo, useState } from 'react';
 import { fetchRunsBetween } from '../api';
-import { fmtShort, formatDuration, matchPerson, norm, type GraphIndex } from '../core/traverse';
+import { fmtShort, formatDuration, loadMs, matchPerson, norm, queueAt, totalMs, type GraphIndex } from '../core/traverse';
 import type { RunRecord } from '../core/types';
 import { PersonSelect } from './PersonSelect';
 import { QueueCell } from './QueueCell';
@@ -15677,11 +15699,11 @@ const RANGES = [
   { h: 24 * 7, label: 'Son 7 gün' },
 ];
 
-type Durum = 'running' | 'fail' | 'success';
+type Durum = 'running' | 'queued' | 'fail' | 'success';
 const PAGE = 300;
 
 /**
- * Çalışmalar: görünümdeki task'ların ya da (all) tüm ortamın seçilen andan önceki çalışmaları.
+ * Çalışma günlüğü: görünümdeki task'ların ya da (all) tüm ortamın seçilen andan önceki çalışmaları.
  * onScope verilirse iki kapsam arasında geçiş düğmesi gösterilir.
  */
 export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect, rangeH, setRangeH, onScope }: Props) {
@@ -15709,7 +15731,7 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
   useEffect(() => setLimit(PAGE), [ortam, ids, rangeH, only, q, node, person]);
 
   /** seçilen anda henüz bitmemişse çalışıyor sayılır */
-  const stateAt = (r: RunRecord) => (r.stop && Date.parse(r.stop) <= at ? r.state : 'running');
+  const stateAt = (r: RunRecord) => (r.stop && Date.parse(r.stop) <= at ? r.state : queueAt(r, at)?.waiting ? 'queued' : 'running');
   const nodes = useMemo(() => [...new Set((runs ?? []).map((r) => r.node))].filter((n): n is string => !!n).sort(), [runs]);
   const tasks = useMemo(() => [...ix.tasks.values()], [ix]);
   const shown = useMemo(() => {
@@ -15743,9 +15765,9 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
             </option>
           ))}
         </select>
-        {(['running', 'fail', 'success'] as const).map((s) => (
+        {(['running', 'queued', 'fail', 'success'] as const).map((s) => (
           <button key={s} className={`chip ${only.includes(s) ? 'on' : ''}`} onClick={() => toggle(s)} title="Birden çoğu birlikte seçilebilir">
-            {STATE_LABEL[s]}
+            {s === 'queued' ? 'Kuyrukta' : STATE_LABEL[s]}
           </button>
         ))}
         <input type="search" placeholder="Task ya da app ara…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -15780,7 +15802,8 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
                 <th>Başlangıç</th>
                 <th>Bitiş</th>
                 <th>Kuyruk</th>
-                <th>Süre</th>
+                <th>Yükleme</th>
+                <th title="Kuyruk + yükleme">Toplam</th>
                 <th>Sonuç</th>
               </tr>
             </thead>
@@ -15788,8 +15811,7 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
               {shown.slice(0, limit).map((r) => {
                 const t = ix.tasks.get(r.taskId);
                 const end = r.stop && Date.parse(r.stop) <= at ? r.stop : undefined;
-                const running = !end;
-                const state = running ? 'running' : r.state;
+                const state = stateAt(r);
                 return (
                   <tr key={r.id} onClick={() => onSelect(r.taskId)}>
                     <td>{t?.name ?? r.taskId}</td>
@@ -15798,16 +15820,17 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
                     <td>{fmtShort(r.start, at)}</td>
                     <td>{end ? fmtShort(end, at) : '…'}</td>
                     <QueueCell run={r} at={at} />
-                    <td>{running ? formatDuration(at - Date.parse(r.start!)) : formatDuration(r.durationMs)}</td>
+                    <td>{formatDuration(loadMs(r, at))}</td>
+                    <td>{formatDuration(totalMs(r, at))}</td>
                     <td>
-                      <span className={`pill st-${state}`}>{STATE_LABEL[state]}</span>
+                      <span className={`pill st-${state === 'queued' ? 'running' : state}`}>{state === 'queued' ? 'Kuyrukta' : STATE_LABEL[state]}</span>
                     </td>
                   </tr>
                 );
               })}
               {runs && !shown.length && (
                 <tr>
-                  <td colSpan={8} className="muted">
+                  <td colSpan={9} className="muted">
                     Bu aralıkta çalışma yok
                   </td>
                 </tr>
@@ -15824,22 +15847,25 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
 
 <<<<<<<<<< BUNDLE FILE: web/src/components/Sidebar.tsx >>>>>>>>>>
 import { useEffect, useMemo, useState } from 'react';
-import { filterTasks, groupWarnings, norm, type GraphIndex, type TaskFilter } from '../core/traverse';
+import { isQueued, filterTasks, groupWarnings, norm, type GraphIndex, type TaskFilter } from '../core/traverse';
 import { PersonSelect } from './PersonSelect';
 import type { Chain, FlowGraph, GraphWarning, MashupNode, TaskStatusAt } from '../core/types';
 
 type Tab = 'tasks' | 'chains' | 'mashups' | 'warnings';
 /** Seçilen andaki duruma göre süzgeç: task'lar, zincirler (içindeki herhangi bir task) ve mashup app'ler (yükleyen task) */
-export type StateFilter = '' | 'fail' | 'running' | 'long';
+export type StateFilter = '' | 'fail' | 'running' | 'queued' | 'long';
 const SF: { id: Exclude<StateFilter, ''>; label: string; title: string }[] = [
   { id: 'fail', label: 'Hatalı', title: 'Seçilen ana göre son çalışması hatalı olanlar' },
-  { id: 'running', label: 'Çalışıyor', title: 'Seçilen anda çalışanlar' },
+  { id: 'running', label: 'Çalışıyor', title: 'Seçilen anda yüklemesi sürenler (kuyrukta bekleyenler hariç)' },
+  { id: 'queued', label: 'Kuyrukta', title: 'Seçilen anda tetiklenmiş, node\'da sıra bekleyenler' },
   { id: 'long', label: 'Çok uzun', title: 'Son başarılı akışı toplam süre limitini geçenler' },
 ];
-export function matchState(s: TaskStatusAt | undefined, f: StateFilter): boolean {
+export function matchState(s: TaskStatusAt | undefined, f: StateFilter, at: number): boolean {
   if (!f) return true;
   if (!s) return false;
-  return f === 'long' ? !!s.flow?.tooLong : s.state === f;
+  if (f === 'long') return !!s.flow?.tooLong;
+  if (f === 'queued') return isQueued(s, at);
+  return s.state === f && !(f === 'running' && isQueued(s, at));
 }
 
 interface Props {
@@ -15851,6 +15877,7 @@ interface Props {
   filter: TaskFilter;
   setFilter: (f: TaskFilter) => void;
   statuses: Record<string, TaskStatusAt>;
+  at: number;
   onFocusTask: (id: string) => void;
   onFocusChain: (c: Chain) => void;
   onFocusMashup: (m: MashupNode) => void;
@@ -15872,16 +15899,16 @@ export const KIND: Record<GraphWarning['kind'], string> = {
   queue_wait: 'Kuyrukta bekleme',
 };
 
-export function Sidebar({ graph, warnings, ix, focus, filter, setFilter, statuses, onFocusTask, onFocusChain, onFocusMashup, onFocusWarning }: Props) {
+export function Sidebar({ graph, warnings, ix, focus, filter, setFilter, statuses, at, onFocusTask, onFocusChain, onFocusMashup, onFocusWarning }: Props) {
   const [tab, setTab] = useState<Tab>('tasks');
   const [closed, setClosed] = useState<Set<string>>(() => new Set(['info']));
   const [mq, setMq] = useState('');
   const [sf, setSf] = useState<StateFilter>('');
-  const any = (ids: string[], f: StateFilter) => ids.some((id) => matchState(statuses[id], f));
+  const any = (ids: string[], f: StateFilter) => ids.some((id) => matchState(statuses[id], f, at));
   const nodeOf = (id: string) => (statuses[id]?.running ?? statuses[id]?.last)?.node;
   const nodes = useMemo(() => [...new Set(Object.keys(statuses).map(nodeOf))].filter((n): n is string => !!n).sort(), [statuses]); // eslint-disable-line react-hooks/exhaustive-deps
   const base = useMemo(() => filterTasks(graph.tasks, filter).filter((t) => !filter.node || nodeOf(t.id) === filter.node), [graph, filter, filter.node ? statuses : null]); // eslint-disable-line react-hooks/exhaustive-deps
-  const list = useMemo(() => (sf ? base.filter((t) => matchState(statuses[t.id], sf)) : base), [base, sf, statuses]);
+  const list = useMemo(() => (sf ? base.filter((t) => matchState(statuses[t.id], sf, at)) : base), [base, sf, statuses, at]);
   const chains = useMemo(() => (sf ? graph.chains.filter((c) => any(c.taskIds, sf)) : graph.chains), [graph, sf, statuses]); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = useMemo(() => groupWarnings(warnings), [warnings]);
   const counts = useMemo(() => {
@@ -15895,7 +15922,7 @@ export function Sidebar({ graph, warnings, ix, focus, filter, setFilter, statuse
   }, [graph, mq, sf, statuses]); // eslint-disable-line react-hooks/exhaustive-deps
   /** süzgeç düğmelerindeki sayılar: açık sekmeye göre */
   const sfCount = (f: StateFilter) =>
-    tab === 'chains' ? graph.chains.filter((c) => any(c.taskIds, f)).length : tab === 'mashups' ? graph.mashups.filter((m) => any(m.taskIds, f)).length : base.filter((t) => matchState(statuses[t.id], f)).length;
+    tab === 'chains' ? graph.chains.filter((c) => any(c.taskIds, f)).length : tab === 'mashups' ? graph.mashups.filter((m) => any(m.taskIds, f)).length : base.filter((t) => matchState(statuses[t.id], f, at)).length;
   const name = (id: string) => ix.tasks.get(id)?.name ?? id;
   // uzun listeler parça parça çizilir (açılış hızı): kaydırdıkça 150'şer eklenir
   const [limit, setLimit] = useState(150);
@@ -16511,6 +16538,24 @@ export function queueAt(r: RunRecord | undefined, at: number): { ms: number; wai
   return { ms: r.queueMs, waiting: false };
 }
 
+export const isQueued = (s: TaskStatusAt | undefined, at: number) => s?.state === 'running' && !!queueAt(s.running, at)?.waiting;
+
+/** çalışmanın başı: tetiklenme anı biliniyorsa o */
+const beginOf = (r: RunRecord) => Math.min(Date.parse(r.start!), r.trigger ? Date.parse(r.trigger) : Infinity);
+
+/** Çalışmanın toplam süresi, kuyruk dahil (tetiklenmeden bitişe; bitmemişse `at` anına). Geçiş kaydı yoksa Qlik'in süresi */
+export function totalMs(r: RunRecord, at: number): number | undefined {
+  const end = r.stop && Date.parse(r.stop) <= at ? Date.parse(r.stop) : undefined;
+  if (!end) return Math.max(0, at - beginOf(r));
+  return r.trigger ? Math.max(0, end - beginOf(r)) : r.durationMs;
+}
+
+/** Kuyruk dışındaki süre */
+export function loadMs(r: RunRecord, at: number): number | undefined {
+  const t = totalMs(r, at);
+  return t === undefined ? undefined : Math.max(0, t - (queueAt(r, at)?.ms ?? 0));
+}
+
 /** Süren ya da son çalışması kuyrukta eşikten uzun bekleyen task'lar (Uyarılar sekmesinde 'Kuyrukta bekleme'), uzundan kısaya */
 export function queueWarnings(g: FlowGraph, statuses: Record<string, TaskStatusAt>, at: number, limitMin: number): GraphWarning[] {
   if (!limitMin) return [];
@@ -16679,6 +16724,8 @@ header .updated .warnc { color: #ffcf7a; }
 header .user { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #dbe6f5; border-left: 1px solid #3c5a82; padding-left: 12px; }
 button.link { background: none; border: none; color: #9cc3ff; padding: 0; text-decoration: underline; }
 button.link:hover { background: none; color: #fff; }
+.panel button.link { color: #2f6db5; }
+.panel button.link:hover { color: #1d4f8a; }
 .timesel { display: flex; align-items: center; }
 .timesel button { border-radius: 6px 0 0 6px; padding: 3px 10px; background: #2c4a73; color: #dbe6f5; border-color: #3c5a82; }
 .timesel button.on { background: #f6c453; color: #3d2c00; border-color: #f6c453; }
@@ -16796,6 +16843,7 @@ table.runs.wide tbody tr:hover { background: #f3f7fc; }
 .sfilter .chip .cnt { font-size: 10.5px; opacity: .75; }
 .sfilter .chip.sf-fail.on { background: #fde3e3; border-color: #e59a9a;; color: #1f2933; font-weight: 600; }
 .sfilter .chip.sf-running.on { background: #fff4c2; border-color: #e6c24d;; color: #1f2933; font-weight: 600; }
+.sfilter .chip.sf-queued.on { background: #ffe9d6; border-color: #f0a868; color: #1f2933; font-weight: 600; }
 .sfilter .chip.sf-long.on { background: #ffe9d6; border-color: #f0a868;; color: #1f2933; font-weight: 600; }
 
 /* Script Designer'daki gibi panel düğmeleri ve tam ekran */
@@ -17010,21 +17058,21 @@ describe('layeredLayout', () => {
 
 <<<<<<<<<< BUNDLE FILE: web/test/sidebar.test.ts >>>>>>>>>>
 import { describe, expect, it } from 'vitest';
-import { filterTasks, matchPerson, people, queueAt, queueWarnings } from '../src/core/traverse';
+import { filterTasks, matchPerson, people, loadMs, queueAt, queueWarnings, totalMs } from '../src/core/traverse';
 import type { FlowGraph, RunRecord, TaskNode } from '../src/core/types';
 import { matchState } from '../src/components/Sidebar';
 
 describe('durum süzgeci', () => {
   const flow = (tooLong: boolean) => ({ runId: 'r', start: '', stop: '', durationMs: 1, rootTaskId: 'a', steps: 2, tooLong, path: [] });
   it('hatalı / çalışıyor / çok uzun', () => {
-    expect(matchState({ state: 'fail' }, 'fail')).toBe(true);
-    expect(matchState({ state: 'success' }, 'fail')).toBe(false);
-    expect(matchState({ state: 'running' }, 'running')).toBe(true);
-    expect(matchState({ state: 'pending' }, 'running')).toBe(false);
-    expect(matchState({ state: 'success', flow: flow(true) }, 'long')).toBe(true);
-    expect(matchState({ state: 'success', flow: flow(false) }, 'long')).toBe(false);
-    expect(matchState(undefined, 'fail')).toBe(false);
-    expect(matchState(undefined, '')).toBe(true);
+    expect(matchState({ state: 'fail' }, 'fail', 0)).toBe(true);
+    expect(matchState({ state: 'success' }, 'fail', 0)).toBe(false);
+    expect(matchState({ state: 'running' }, 'running', 0)).toBe(true);
+    expect(matchState({ state: 'pending' }, 'running', 0)).toBe(false);
+    expect(matchState({ state: 'success', flow: flow(true) }, 'long', 0)).toBe(true);
+    expect(matchState({ state: 'success', flow: flow(false) }, 'long', 0)).toBe(false);
+    expect(matchState(undefined, 'fail', 0)).toBe(false);
+    expect(matchState(undefined, '', 0)).toBe(true);
   });
 });
 
@@ -17053,6 +17101,20 @@ describe('kuyrukta bekleme', () => {
     expect(queueAt(done, T0 + 30 * 60_000)).toEqual({ ms: 7 * 60_000, waiting: false });
     expect(queueAt(r({ queueMs: 60_000, queuedSince: iso(1) }), T0 + 5 * 60_000)).toEqual({ ms: 5 * 60_000, waiting: true });
     expect(queueAt(r({ trigger: undefined, queueMs: undefined }), T0)).toBeUndefined();
+  });
+  it('Kuyrukta süzgeci; bekleyen task Çalışıyor süzgecine girmez', () => {
+    const s = { state: 'running' as const, running: r({ state: 'running', queueMs: 2 * 60_000 }) };
+    expect([matchState(s, 'queued', T0 + 60_000), matchState(s, 'running', T0 + 60_000)]).toEqual([true, false]);
+    expect([matchState(s, 'queued', T0 + 3 * 60_000), matchState(s, 'running', T0 + 3 * 60_000)]).toEqual([false, true]);
+  });
+  it('toplam süre kuyruk dahil: Qlik süresi kuyruğu içersin içermesin aynı', () => {
+    const at = T0 + 60 * 60_000;
+    for (const x of [{ start: iso(0), durationMs: 20 * 60_000 }, { start: iso(7), durationMs: 13 * 60_000 }]) {
+      const run = r({ ...x, queueMs: 7 * 60_000, stop: iso(20) });
+      expect([totalMs(run, at), loadMs(run, at)]).toEqual([20 * 60_000, 13 * 60_000]);
+    }
+    const eski = r({ trigger: undefined, queueMs: undefined, stop: iso(20), durationMs: 19 * 60_000 });
+    expect([totalMs(eski, at), loadMs(eski, at)]).toEqual([19 * 60_000, 19 * 60_000]);
   });
   it('eşiği aşanlar uyarı önemiyle, uzundan kısaya; eşikteki ve 0 (kapalı) uyarı vermez', () => {
     const g = { tasks: ['a', 'b', 'c'].map((id) => ({ id, name: id })) } as unknown as FlowGraph;
