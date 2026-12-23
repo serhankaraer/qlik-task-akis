@@ -10,7 +10,7 @@ tetiklediğini, zamanlamaları, kopuk/şüpheli zincirleri, zincirin sonundaki *
 retry/timeout, Zena etiketi, VE'ye bağlı app'ler, karmaşık yükleme bilgisi, gruplu uyarılar, sürüklenebilir kartlar,
 eğri oklar, boyutlanır/küçülür/tam ekran paneller.
 **Sürüm 1.2:** 24 saatlik zaman seçici; Script Designer'daki gibi panel düğmeleri ve tam ekran (tuval dahil);
- zincirin başı yeniden başlayınca sırası gelmemiş task'lar beyaz ("sırada");
+ zincirin başı yeniden başlayınca sırası gelmemiş task'lar beyaz ("öncül bekliyor");
 Hatalı / Çalışıyor / Kuyrukta / Çok uzun süzgeçleri (task, zincir, mashup); toplam akış süresinin açılır adım listesi;
 çalışma geçmişi günlük dosyalarda (365 gün, bellekte yalnız son 35 gün); sıkıştırılmış ve önbellekli API yanıtları.
 Kurulum ve güncelleme: [Kurulum ve güncelleme](#kurulum-ve-güncelleme-çalışma-geçmişini-kaybetmeden).
@@ -151,9 +151,9 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 - **Üst çubuk:** ortam seçimi, **Şimdi / tarih + saat + dakika** seçici (24 saat; dakika 5'er), sayılar, QRS'ten son okuma zamanı + önbellek süresi,
   çalışmaların son okunma zamanı, **⟳ Yenile** (graf + mashup config + çalışmalar), kullanıcı ve Çıkış.
 - **Zaman sorgusu:** kartlar seçilen andaki duruma göre renklenir: pastel **yeşil** başarılı, **sarı** çalışıyor,
-  **kırmızı** hatalı, düz çerçeveli beyaz kayıt yok. **Kesikli çerçeveli beyaz, sırada:** zincirin başındaki task, bu task'ın son
-  çalışmasından sonra yeniden başlamış; bu task'ın sırası henüz gelmemiştir ve önceki çalışması kartta gösterilmez
-  ("⏳ sırada · zincir 23:16'da başladı"). Yalnız "hata verince" tetiklenen task'lar (bildirim vb.) sıra beklemez.
+  **kırmızı** hatalı, düz çerçeveli beyaz kayıt yok. **Kesikli çerçeveli beyaz, öncül bekliyor:** zincirin başındaki task, bu task'ın son
+  çalışmasından sonra yeniden başlamış; önündeki task'lar henüz bitmemiştir ve önceki çalışması kartta gösterilmez
+  ("⏳ öncül bekliyor · zincir 23:16'da başladı"). Yalnız "hata verince" tetiklenen task'lar (bildirim vb.) sıra beklemez.
   Kartın altında o andaki son yüklemenin başlangıcı ve süresi (ya da
   "…'ten beri" çalışma süresi) yazar. "Şimdi" modunda durumlar `runsPollSeconds` aralığıyla tazelenir.
 - **Toplam akış süresi:** kartta "akış …" olarak, ayrıntıda başlangıç task'ı ve adım sayısıyla. Son başarılı
@@ -166,7 +166,6 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   geçen süre; altta toplamlar. Araya VE giriyorsa ayrı **VE** satırında girişleri, bitiş saatleri ve son girişi bekleme
   süresi yazar; geçmişte çalışması bulunmayan giriş "geçmişte yok" olarak belirtilir.
 
-![Sırada task'lar](docs/v12-01-sirada.png)
 ![Akış adımları ve VE](docs/v13-03-ve-adimlari.png)
 - **Oklar** eğri (bezier) ve mavidir: düz = başarılı olunca, kesikli = hata verince, noktalı = pasif.
   Mor kesikli ok task → mashup app bağıdır.
@@ -181,17 +180,22 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   "Çok uzun": son başarılı akışı `flowLimitMinutes`'ı geçenler.
 - **Node süzgeci** seçilen ana göre task'ın son (ya da süren) çalışmasının node'una bakar. **Kişi süzgeci** iki
   gruptur: task'ı son değiştiren, app sahibi.
-- **Kuyrukta** süzgeci seçilen anda tetiklenmiş ama node'da sıra bekleyen task'ları gösterir; bunlar "Çalışıyor"a
-  sayılmaz. **Toplam** süre her yerde tetiklenmeden bitişe, kuyruk dahildir; **Yükleme** kuyruk dışındaki süredir.
-- **Kuyruk süresi** Qlik'in çalışma kaydına yazdığı durum geçişlerinden hesaplanır (`executionresult.details`):
-  Triggered ve Queued durumlarında geçen sürelerin toplamı. Zincir, zamanlama, Zena ve elle başlatmada aynıdır; okuma
-  aralığı (`runsPollSeconds`) sonucu değiştirmez, yalnız "şu an kuyrukta" bilgisini geciktirir. Kaydında geçiş olmayan
-  eski çalışmalarda "-" yazar; akış adımlarında önceki adımın bitişinden "≈" ile yaklaşık gösterilir.
+- **Öncül bekliyor** ile **Scheduler kuyruğunda** ayrıdır. Öncül bekliyor (beyaz, kesikli): zincir yeniden başladı ama
+  bu task'ın önündeki task'lar henüz bitmedi. Scheduler kuyruğunda (turuncu): öncülleri bitti, node'daki en fazla
+  paralel çalışma sınırı dolu olduğu için başlayamıyor. **Kuyrukta** süzgeci ikincisini gösterir; "Çalışıyor"a sayılmaz.
+- **Kuyruk süresi** iki kaynaktan hesaplanır. (1) Qlik'in çalışma kaydına yazdığı durum geçişleri
+  (`executionresult.details`): Triggered ve Queued durumlarında geçen süre. Kaydın `status` alanı son durumu tutar;
+  biten çalışmada 3 (Queued) görünmez. (2) Kayıtta bekleme yoksa ama task, öncülü (VE'de son girişi) bittikten 1 dk'dan
+  uzun süre sonra başladıysa aradaki süre; "≈" ile gösterilir. Öncülü bitmiş, son okumada hâlâ başlamamış task da
+  kuyrukta sayılır (en çok 6 saat; arada başka çalışması varsa sayılmaz). Öncülü olmayan (Zena, zamanlı, elle) task'larda
+  yalnız (1) geçerlidir. Okuma aralığı (`runsPollSeconds`) süreyi değiştirmez, "şu an kuyrukta" bilgisini geciktirir.
+- **Toplam** süre her yerde kuyruk dahildir; **Yükleme** kuyruk dışındaki süredir.
+- **Kuyruk ayıklama:** `kuyruk-test.js` (repo kökünde), verilen task'ın QRS kayıtlarını durum geçişleriyle yazar.
 - **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, app sahibi, son reload, son değiştiren, node, kuyruk, yeniden deneme, zaman aşımı,
   tag/özel özellikler, zamanlama (+ ham QRS alanları), tetikleyenler, tetikledikleri, beslediği mashup app'leri ve
   son 35 günün çalışmaları (daha eskisi düğmeyle).
-- **Seçim yokken** ortada tüm ortamın **çalışma günlüğü** listelenir (yetkiyle görülebilen task'lar). Uygulama böyle açılır;
-  bir seçimden sonra **✕ Seçimi temizle** ile geri dönülür. En çok 20.000 kayıt gelir, aşılırsa en yeniler gösterilir.
+- **Seçim yokken** tuval boştur (uygulama böyle açılır); **✕ Seçimi temizle** buna döner. Alt paneldeki çalışma günlüğü
+  bu durumda tüm ortamı listeler. En çok 20.000 kayıt gelir, aşılırsa en yeniler gösterilir.
 - **Alt panel (Çalışma günlüğü):** bir seçim varken **Görünüm / Tüm ortam** düğmesiyle görünümdeki task'ların seçilen andan önceki 2 sa / 12 sa / 24 sa / 7 gün içindeki
   ya da tüm ortamdaki çalışmalar; durum (birden çok seçilebilir), task/app adı, node ve kişi süzgeçleri; satıra tıklayınca task seçilir.
 - **Paneller** Script Designer'daki gibi: kenarlarından sürükleyerek boyutlanır; sağ üst köşedeki **«** / **»** ile
@@ -201,7 +205,7 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 - Sağ tık menüsü tüm ekranda kapalıdır (yalnız metin kutularında kopyala/yapıştır için açık).
 - Adres çubuğu ortam, odak, görünüm ve seçilen zamanla güncellenir (`#o=prod&f=<taskId>&m=down&t=...`), paylaşılabilir.
 
-![Seçim yokken tüm ortam](docs/v13-01-tum-ortam.png)
+![Seçim yokken boş tuval ve tüm ortamın günlüğü](docs/v13-01-tum-ortam.png)
 ![Çalışma süzgeçleri](docs/v13-02-suzgecler.png)
 ![Çalışan zincirler süzgeci](docs/v12-04-calisan-zincirler.png)
 ![Daraltılmış paneller](docs/v12-05-daraltilmis.png)
@@ -225,7 +229,7 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 | Aynı app'e birden çok task | bilgi | bir app'i birden çok task yüklüyor |
 | Karmaşık yükleme | bilgi | zincir `complexDepth` katmandan derin |
 | Çok uzun yükleme süresi | uyarı | seçilen andaki son başarılı akış `flowLimitMinutes`'ı aşıyor (zamana göre değişir) |
-| Kuyrukta bekleme | uyarı | seçilen anda süren ya da son çalışma kuyrukta `queueWarnMinutes`'tan uzun bekledi (zamana göre değişir) |
+| Scheduler kuyruğunda bekleme | uyarı | seçilen anda süren ya da son çalışma kuyrukta `queueWarnMinutes`'tan uzun bekledi (zamana göre değişir) |
 | Yükleyeni olmayan mashup app | bilgi | config'teki app'i hiçbir task yüklemiyor (ya da app QRS'te yok) |
 
 ![Gruplu uyarılar](docs/04-uyarilar.png)
@@ -240,7 +244,7 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 | `POST /api/login` `{kullanici, sifre}` / `POST /api/logout` | oturum |
 | `GET /api/graph?ortam=` | graf (kullanıcının görebildiği kadarı), QRS okuma zamanı, önbellek süresi, mashup okuma zamanı/hatası. gzip + ETag (değişmediyse 304) |
 | `POST /api/refresh?ortam=` | QRS'i, mashup config'i ve çalışmaları hemen yeniden okur |
-| `GET /api/status?ortam=&at=` | seçilen andaki task durumları (`pending` = sırada), toplam akış süreleri ve adımları (`at` ISO; yoksa şimdi). Çalışmalar yeniden okunana kadar önbellekten, gzip |
+| `GET /api/status?ortam=&at=` | seçilen andaki task durumları (`pending` = öncül bekliyor), toplam akış süreleri ve adımları (`at` ISO; yoksa şimdi). Çalışmalar yeniden okunana kadar önbellekten, gzip |
 | `GET /api/runs/task?ortam=&taskId=&tum=1` | bir task'ın çalışmaları: son 35 gün (`more`: daha eskisi var); `tum=1` tüm geçmiş |
 | `POST /api/runs/between?ortam=` `{from, to, taskIds}` ya da `{from, to, tum: true}` | çalışmalar listesi (`tum`: görülebilen tüm task'lar), `total` toplam kayıt sayısı |
 | `GET /api/health` | `{ok:true}` |
@@ -315,7 +319,7 @@ Uygulama `CONFIG_FILE` ile bu dosyayı okur (mutlak yol olabilir): `set CONFIG_F
   9 atlandı. Hiç başlamamış (1753 tarihli) kayıtlar alınmaz.
 - `modifiedDate` ve `modifiedByUserName` alanları task kaydında gelir.
 - `executionresult/full` yanıtında `details` dizisi "Changing task state …" geçişlerini saatiyle içerir. İçermiyorsa
-  kuyruk süresi "-", akış adımlarında "≈" görünür.
+  kuyruk yalnız öncülü olan task'larda "≈" ile hesaplanır.
 - `taskSessionTimeout` dakika, `maxRetries` sayı olarak gösterilir.
 - AD: `memberOf` CN adları yetki.json'daki grup adlarıyla birebir (büyük/küçük harf duyarsız) eşleşir.
 
