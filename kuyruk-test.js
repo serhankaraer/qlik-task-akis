@@ -36,6 +36,15 @@ const saat = (s) => (!s || s.startsWith('1753') ? '-' : new Date(s).toLocaleStri
   console.log('  Durum geçişi mesajları:');
   for (const [k, n] of [...gecis].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`    ${n} x ${k}`);
 
+  const pasif = new Set([...snap.reloadTasks, ...snap.externalProgramTasks].filter((t) => t.enabled === false).map((t) => t.id));
+  const neden = new Map();
+  for (const r of runs.filter((x) => x.status === 9)) {
+    const m = (r.details || []).map((d) => String(d.message || '').trim()).filter((x) => x && !/changing task|trying to start/i.test(x));
+    say(neden, `${!ad.has(r.taskID) ? 'task silinmiş' : pasif.has(r.taskID) ? 'task pasif ' : 'task etkin '} | ${[...new Set(m)].join(' / ').slice(0, 120) || '(neden yazılmamış)'}`);
+  }
+  console.log("  Skipped nedenleri (etkin/pasif: task'ın şu anki hali):");
+  for (const [k, n] of [...neden].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`    ${n} x ${k}`);
+
   if (!ara) return console.log('\nBir task için: node kuyruk-test.js "task adı"');
   const idMi = (id) => (id || '').toLowerCase() === process.argv[2].trim().toLowerCase();
   if (![...ad].some(([id, n]) => idMi(id) || n.toLocaleLowerCase('tr').includes(ara))) return console.log(`\n"${process.argv[2]}" adında ya da id'sinde task yok (ortam: ${o.id}).`);
