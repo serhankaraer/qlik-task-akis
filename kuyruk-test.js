@@ -4,8 +4,8 @@
  *
  * Kullanım (server klasöründe, "npm run build" sonrası; CONFIG_FILE uygulamadaki gibi):
  *   node kuyruk-test.js                      tüm kayıtların özeti
- *   node kuyruk-test.js "task adı"           adı bunu içeren task'ların son çalışmaları, durum geçişleriyle
- *   node kuyruk-test.js "task adı" uat       başka ortam (id)
+ *   node kuyruk-test.js "task adı ya da id"  adı bunu içeren (ya da id'si bu olan) task'ların son çalışmaları
+ *   node kuyruk-test.js "task adı" uat       ortam: local.json'daki ortamlar[].id. Verilmezse listedeki ilk ortam
  */
 const DURUM = ['Hiç başlamadı', 'Triggered', 'Started', 'Queued', 'AbortInitiated', 'Aborting', 'Aborted', 'FinishedSuccess', 'FinishedFail', 'Skipped', 'Retry', 'Error', 'Reset'];
 const saat = (s) => (!s || s.startsWith('1753') ? '-' : new Date(s).toLocaleString('tr-TR'));
@@ -17,7 +17,7 @@ const saat = (s) => (!s || s.startsWith('1753') ? '-' : new Date(s).toLocaleStri
   const ara = (process.argv[2] || '').toLocaleLowerCase('tr');
   const o = process.argv[3] ? cfg.ortamlar.find((x) => x.id === process.argv[3]) : cfg.ortamlar[0];
   if (!o) return console.log(`Ortam yok: ${process.argv[3]}. Olanlar: ${cfg.ortamlar.map((x) => x.id).join(', ')}`);
-  console.log(`Ortam: ${o.id}`);
+  console.log(`Ortam: ${o.id}   (config'teki ortamlar: ${cfg.ortamlar.map((x) => x.id).join(', ')})`);
   const src = makeSource(o.qrs);
   const [runs, snap] = await Promise.all([src.loadRuns(), src.load()]);
   const ad = new Map([...snap.reloadTasks, ...snap.externalProgramTasks].map((t) => [t.id, t.name]));
@@ -37,7 +37,9 @@ const saat = (s) => (!s || s.startsWith('1753') ? '-' : new Date(s).toLocaleStri
   for (const [k, n] of [...gecis].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`    ${n} x ${k}`);
 
   if (!ara) return console.log('\nBir task için: node kuyruk-test.js "task adı"');
-  const bul = runs.filter((r) => (ad.get(r.taskID) || '').toLocaleLowerCase('tr').includes(ara)).sort((a, b) => ((a.startTime || '') < (b.startTime || '') ? 1 : -1));
+  const idMi = (id) => (id || '').toLowerCase() === process.argv[2].trim().toLowerCase();
+  if (![...ad].some(([id, n]) => idMi(id) || n.toLocaleLowerCase('tr').includes(ara))) return console.log(`\n"${process.argv[2]}" adında ya da id'sinde task yok (ortam: ${o.id}).`);
+  const bul = runs.filter((r) => idMi(r.taskID) || (ad.get(r.taskID) || '').toLocaleLowerCase('tr').includes(ara)).sort((a, b) => ((a.startTime || '') < (b.startTime || '') ? 1 : -1));
   console.log(`\n2) "${process.argv[2]}" için ${bul.length} kayıt (en yeni 20)`);
   for (const r of bul.slice(0, 20)) {
     console.log(`\n  ${ad.get(r.taskID)}  [${r.executingNodeName || '-'}]`);
