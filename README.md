@@ -156,29 +156,39 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   "…'ten beri" çalışma süresi) yazar. "Şimdi" modunda durumlar `runsPollSeconds` aralığıyla tazelenir.
 - **Toplam akış süresi:** kartta "akış …" olarak, ayrıntıda başlangıç task'ı ve adım sayısıyla. Son başarılı
   yüklemeden geriye doğru öncüller izlenir: her tetikleyici için, bu çalışma başlamadan en fazla 10 dk önce koşulu
-  sağlayarak biten öncül çalışması aranır; VE'de tüm girişler, en erken başlayan esas alınır. Öncül bulunamazsa
+  sağlayarak biten öncül çalışması aranır. VE'yi son biten giriş tetikler: yalnız onun hemen önce bitmiş olması
+  beklenir, diğer girişler VE'nin zaman penceresi içinde saatler önce bitmiş olabilir; akış en erken başlayan girişin
+  zincirinden sayılır (v1.3'ten önce girişler arası 10 dk'yı aşınca süre sıfırlanıyordu). Öncül bulunamazsa
   (elle, zamanlı ya da Zena başlatması) akış o task'ta başlar. Ayrıntıdaki **▸ N adım** düğmesi toplamı oluşturan
   adımları açar: her task'ın başlangıcı, süresi ve bir önceki adımın bitişinden sonra bekleme süresi; altta toplam
-  çalışma ve toplam bekleme.
+  çalışma ve toplam bekleme. Araya VE giriyorsa ayrı **VE** satırında girişleri, bitiş saatleri ve son girişi bekleme
+  süresi yazar; geçmişte çalışması bulunmayan giriş "geçmişte yok" olarak belirtilir.
 
 ![Sırada task'lar](docs/v12-01-sirada.png)
-![Akış adımları](docs/v12-02-akis-adimlari.png)
+![Akış adımları ve VE](docs/v13-03-ve-adimlari.png)
 - **Oklar** eğri (bezier) ve mavidir: düz = başarılı olunca, kesikli = hata verince, noktalı = pasif.
   Mor kesikli ok task → mashup app bağıdır.
 - **VE** düğümü: birden çok task'ı bekleyen tetikleyici; altında zaman penceresi ve VE'ye bağlı app sayısı (ℹ).
   Ayrıntısında VE'den önce bağlanan app'lerin listesi.
 - **Kartlar sürüklenebilir;** konumlar tarayıcıda ortam başına saklanır. Tuvalin sağ üstündeki **⚙** menüsü:
   *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
-- **Sol panel (Listeler):** Task (arama, stream/tag/tür filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
+- **Sol panel (Listeler):** Task (arama, stream/tag/node/kişi/tür filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
   mashup sayısı, "karmaşık yükleme" ve Zena rozetleri), Mashup (anahtar/açıklama/app araması), Uyarı.
   Task, Zincir ve Mashup sekmelerinin üstünde seçilen ana göre **Hatalı / Çalışıyor / Çok uzun** süzgeçleri vardır
   (sayılarıyla): zincir, içindeki herhangi bir task uyuyorsa; mashup app, yükleyen task'lardan biri uyuyorsa listelenir.
   "Çok uzun": son başarılı akışı `flowLimitMinutes`'ı geçenler.
-- **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, sahip, son reload, yeniden deneme, zaman aşımı,
+- **Node süzgeci** seçilen ana göre task'ın son (ya da süren) çalışmasının node'una bakar. **Kişi süzgeci** üç
+  gruptur: task'ı yaratan, task'ı son değiştiren, app sahibi.
+- **Yaratan:** Qlik task'ı yaratanı saklamaz, yalnız oluşturma tarihini ve son değiştireni verir. Task hiç
+  değiştirilmemişken görülürse son değiştiren yaratandır; bu bilgi `<dataDir>/<ortam>/yaratanlar.json` dosyasına yazılır
+  ve task sonradan değişse de korunur. Uygulama görmeden önce değiştirilmiş task'larda "bilinmiyor" yazar.
+- **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, app sahibi, son reload, yaratan, son değiştiren, node, yeniden deneme, zaman aşımı,
   tag/özel özellikler, zamanlama (+ ham QRS alanları), tetikleyenler, tetikledikleri, beslediği mashup app'leri ve
   son 35 günün çalışmaları (daha eskisi düğmeyle).
-- **Alt panel (Çalışmalar):** görünümdeki task'ların seçilen andan önceki 2 sa / 12 sa / 24 sa / 7 gün içindeki
-  çalışmaları, çalışıyor/hatalı süzgeci; satıra tıklayınca task seçilir.
+- **Seçim yokken** ortada tüm ortamın çalışmaları listelenir (yetkiyle görülebilen task'lar). Uygulama böyle açılır;
+  bir seçimden sonra **✕ Seçimi temizle** ile geri dönülür. En çok 20.000 kayıt gelir, aşılırsa en yeniler gösterilir.
+- **Alt panel (Çalışmalar):** bir seçim varken **Görünüm / Tüm ortam** düğmesiyle görünümdeki task'ların seçilen andan önceki 2 sa / 12 sa / 24 sa / 7 gün içindeki
+  ya da tüm ortamdaki çalışmalar; durum (birden çok seçilebilir), task/app adı, node ve kişi süzgeçleri; satıra tıklayınca task seçilir.
 - **Paneller** Script Designer'daki gibi: kenarlarından sürükleyerek boyutlanır; sağ üst köşedeki **«** / **»** ile
   daralır (yanlarda başlığı dikey yazan dar şerit kalır, tıklayınca açılır; çift tık da daraltır/açar), alt panelde
   sekme çubuğu kalır. **⛶** paneli tam ekran yapar, **⤡** ya da **Esc** geri alır; diğer panellerin boyutu korunur.
@@ -186,6 +196,8 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 - Sağ tık menüsü tüm ekranda kapalıdır (yalnız metin kutularında kopyala/yapıştır için açık).
 - Adres çubuğu ortam, odak, görünüm ve seçilen zamanla güncellenir (`#o=prod&f=<taskId>&m=down&t=...`), paylaşılabilir.
 
+![Seçim yokken tüm ortam](docs/v13-01-tum-ortam.png)
+![Çalışma süzgeçleri](docs/v13-02-suzgecler.png)
 ![Çalışan zincirler süzgeci](docs/v12-04-calisan-zincirler.png)
 ![Daraltılmış paneller](docs/v12-05-daraltilmis.png)
 ![Tuval tam ekran](docs/v12-07-tuval-tam-ekran.png)
@@ -222,7 +234,7 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 | `POST /api/refresh?ortam=` | QRS'i, mashup config'i ve çalışmaları hemen yeniden okur |
 | `GET /api/status?ortam=&at=` | seçilen andaki task durumları (`pending` = sırada), toplam akış süreleri ve adımları (`at` ISO; yoksa şimdi). Çalışmalar yeniden okunana kadar önbellekten, gzip |
 | `GET /api/runs/task?ortam=&taskId=&tum=1` | bir task'ın çalışmaları: son 35 gün (`more`: daha eskisi var); `tum=1` tüm geçmiş |
-| `POST /api/runs/between?ortam=` `{from, to, taskIds}` | alt panel |
+| `POST /api/runs/between?ortam=` `{from, to, taskIds}` ya da `{from, to, tum: true}` | çalışmalar listesi (`tum`: görülebilen tüm task'lar), `total` toplam kayıt sayısı |
 | `GET /api/health` | `{ok:true}` |
 
 Graf tipleri: `server/src/graph/model.ts` (arayüz de aynı dosyayı kullanır).
@@ -293,6 +305,7 @@ Uygulama `CONFIG_FILE` ile bu dosyayı okur (mutlak yol olabilir): `set CONFIG_F
 - `ruleState` 1 başarılı, 2 başarısız olarak yorumlanır.
 - `executionresult` durum kodları: 1 tetiklendi, 2 başladı, 3 kuyrukta, 10 yeniden deneniyor (hepsi çalışıyor sayılır), 7 başarılı, 8/11 hata, 6 iptal (hata),
   9 atlandı. Hiç başlamamış (1753 tarihli) kayıtlar alınmaz.
+- `createdDate`, `modifiedDate` ve `modifiedByUserName` alanları task kaydında gelir; hiç değişmemiş task'ta iki tarih aynıdır.
 - `taskSessionTimeout` dakika, `maxRetries` sayı olarak gösterilir.
 - AD: `memberOf` CN adları yetki.json'daki grup adlarıyla birebir (büyük/küçük harf duyarsız) eşleşir.
 

@@ -1,7 +1,7 @@
 # qlik-task-akis bundle
 #
 # Geri açmak için: node unbundle.js qlik-task-akis.bundle.txt [hedef-klasör]
-# 62 dosya
+# 65 dosya
 
 <<<<<<<<<< BUNDLE FILE: .gitignore >>>>>>>>>>
 node_modules
@@ -8043,29 +8043,39 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   "…'ten beri" çalışma süresi) yazar. "Şimdi" modunda durumlar `runsPollSeconds` aralığıyla tazelenir.
 - **Toplam akış süresi:** kartta "akış …" olarak, ayrıntıda başlangıç task'ı ve adım sayısıyla. Son başarılı
   yüklemeden geriye doğru öncüller izlenir: her tetikleyici için, bu çalışma başlamadan en fazla 10 dk önce koşulu
-  sağlayarak biten öncül çalışması aranır; VE'de tüm girişler, en erken başlayan esas alınır. Öncül bulunamazsa
+  sağlayarak biten öncül çalışması aranır. VE'yi son biten giriş tetikler: yalnız onun hemen önce bitmiş olması
+  beklenir, diğer girişler VE'nin zaman penceresi içinde saatler önce bitmiş olabilir; akış en erken başlayan girişin
+  zincirinden sayılır (v1.3'ten önce girişler arası 10 dk'yı aşınca süre sıfırlanıyordu). Öncül bulunamazsa
   (elle, zamanlı ya da Zena başlatması) akış o task'ta başlar. Ayrıntıdaki **▸ N adım** düğmesi toplamı oluşturan
   adımları açar: her task'ın başlangıcı, süresi ve bir önceki adımın bitişinden sonra bekleme süresi; altta toplam
-  çalışma ve toplam bekleme.
+  çalışma ve toplam bekleme. Araya VE giriyorsa ayrı **VE** satırında girişleri, bitiş saatleri ve son girişi bekleme
+  süresi yazar; geçmişte çalışması bulunmayan giriş "geçmişte yok" olarak belirtilir.
 
 ![Sırada task'lar](docs/v12-01-sirada.png)
-![Akış adımları](docs/v12-02-akis-adimlari.png)
+![Akış adımları ve VE](docs/v13-03-ve-adimlari.png)
 - **Oklar** eğri (bezier) ve mavidir: düz = başarılı olunca, kesikli = hata verince, noktalı = pasif.
   Mor kesikli ok task → mashup app bağıdır.
 - **VE** düğümü: birden çok task'ı bekleyen tetikleyici; altında zaman penceresi ve VE'ye bağlı app sayısı (ℹ).
   Ayrıntısında VE'den önce bağlanan app'lerin listesi.
 - **Kartlar sürüklenebilir;** konumlar tarayıcıda ortam başına saklanır. Tuvalin sağ üstündeki **⚙** menüsü:
   *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
-- **Sol panel (Listeler):** Task (arama, stream/tag/tür filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
+- **Sol panel (Listeler):** Task (arama, stream/tag/node/kişi/tür filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
   mashup sayısı, "karmaşık yükleme" ve Zena rozetleri), Mashup (anahtar/açıklama/app araması), Uyarı.
   Task, Zincir ve Mashup sekmelerinin üstünde seçilen ana göre **Hatalı / Çalışıyor / Çok uzun** süzgeçleri vardır
   (sayılarıyla): zincir, içindeki herhangi bir task uyuyorsa; mashup app, yükleyen task'lardan biri uyuyorsa listelenir.
   "Çok uzun": son başarılı akışı `flowLimitMinutes`'ı geçenler.
-- **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, sahip, son reload, yeniden deneme, zaman aşımı,
+- **Node süzgeci** seçilen ana göre task'ın son (ya da süren) çalışmasının node'una bakar. **Kişi süzgeci** üç
+  gruptur: task'ı yaratan, task'ı son değiştiren, app sahibi.
+- **Yaratan:** Qlik task'ı yaratanı saklamaz, yalnız oluşturma tarihini ve son değiştireni verir. Task hiç
+  değiştirilmemişken görülürse son değiştiren yaratandır; bu bilgi `<dataDir>/<ortam>/yaratanlar.json` dosyasına yazılır
+  ve task sonradan değişse de korunur. Uygulama görmeden önce değiştirilmiş task'larda "bilinmiyor" yazar.
+- **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, app sahibi, son reload, yaratan, son değiştiren, node, yeniden deneme, zaman aşımı,
   tag/özel özellikler, zamanlama (+ ham QRS alanları), tetikleyenler, tetikledikleri, beslediği mashup app'leri ve
   son 35 günün çalışmaları (daha eskisi düğmeyle).
-- **Alt panel (Çalışmalar):** görünümdeki task'ların seçilen andan önceki 2 sa / 12 sa / 24 sa / 7 gün içindeki
-  çalışmaları, çalışıyor/hatalı süzgeci; satıra tıklayınca task seçilir.
+- **Seçim yokken** ortada tüm ortamın çalışmaları listelenir (yetkiyle görülebilen task'lar). Uygulama böyle açılır;
+  bir seçimden sonra **✕ Seçimi temizle** ile geri dönülür. En çok 20.000 kayıt gelir, aşılırsa en yeniler gösterilir.
+- **Alt panel (Çalışmalar):** bir seçim varken **Görünüm / Tüm ortam** düğmesiyle görünümdeki task'ların seçilen andan önceki 2 sa / 12 sa / 24 sa / 7 gün içindeki
+  ya da tüm ortamdaki çalışmalar; durum (birden çok seçilebilir), task/app adı, node ve kişi süzgeçleri; satıra tıklayınca task seçilir.
 - **Paneller** Script Designer'daki gibi: kenarlarından sürükleyerek boyutlanır; sağ üst köşedeki **«** / **»** ile
   daralır (yanlarda başlığı dikey yazan dar şerit kalır, tıklayınca açılır; çift tık da daraltır/açar), alt panelde
   sekme çubuğu kalır. **⛶** paneli tam ekran yapar, **⤡** ya da **Esc** geri alır; diğer panellerin boyutu korunur.
@@ -8073,6 +8083,8 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 - Sağ tık menüsü tüm ekranda kapalıdır (yalnız metin kutularında kopyala/yapıştır için açık).
 - Adres çubuğu ortam, odak, görünüm ve seçilen zamanla güncellenir (`#o=prod&f=<taskId>&m=down&t=...`), paylaşılabilir.
 
+![Seçim yokken tüm ortam](docs/v13-01-tum-ortam.png)
+![Çalışma süzgeçleri](docs/v13-02-suzgecler.png)
 ![Çalışan zincirler süzgeci](docs/v12-04-calisan-zincirler.png)
 ![Daraltılmış paneller](docs/v12-05-daraltilmis.png)
 ![Tuval tam ekran](docs/v12-07-tuval-tam-ekran.png)
@@ -8109,7 +8121,7 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 | `POST /api/refresh?ortam=` | QRS'i, mashup config'i ve çalışmaları hemen yeniden okur |
 | `GET /api/status?ortam=&at=` | seçilen andaki task durumları (`pending` = sırada), toplam akış süreleri ve adımları (`at` ISO; yoksa şimdi). Çalışmalar yeniden okunana kadar önbellekten, gzip |
 | `GET /api/runs/task?ortam=&taskId=&tum=1` | bir task'ın çalışmaları: son 35 gün (`more`: daha eskisi var); `tum=1` tüm geçmiş |
-| `POST /api/runs/between?ortam=` `{from, to, taskIds}` | alt panel |
+| `POST /api/runs/between?ortam=` `{from, to, taskIds}` ya da `{from, to, tum: true}` | çalışmalar listesi (`tum`: görülebilen tüm task'lar), `total` toplam kayıt sayısı |
 | `GET /api/health` | `{ok:true}` |
 
 Graf tipleri: `server/src/graph/model.ts` (arayüz de aynı dosyayı kullanır).
@@ -8180,6 +8192,7 @@ Uygulama `CONFIG_FILE` ile bu dosyayı okur (mutlak yol olabilir): `set CONFIG_F
 - `ruleState` 1 başarılı, 2 başarısız olarak yorumlanır.
 - `executionresult` durum kodları: 1 tetiklendi, 2 başladı, 3 kuyrukta, 10 yeniden deneniyor (hepsi çalışıyor sayılır), 7 başarılı, 8/11 hata, 6 iptal (hata),
   9 atlandı. Hiç başlamamış (1753 tarihli) kayıtlar alınmaz.
+- `createdDate`, `modifiedDate` ve `modifiedByUserName` alanları task kaydında gelir; hiç değişmemiş task'ta iki tarih aynıdır.
 - `taskSessionTimeout` dakika, `maxRetries` sayı olarak gösterilir.
 - AD: `memberOf` CN adları yetki.json'daki grup adlarıyla birebir (büyük/küçük harf duyarsız) eşleşir.
 
@@ -8822,7 +8835,10 @@ window.APP_ID_CONFIG = {
           "name": "Zena"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-01-10T09:00:00.000Z",
+      "modifiedDate": "2026-11-05T13:20:00.000Z",
+      "modifiedByUserName": "SIRKET\\ayse.k"
     },
     {
       "id": "4540215f-1000-4015-a015-4540215f0015",
@@ -8846,7 +8862,10 @@ window.APP_ID_CONFIG = {
           "name": "Zena"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-02-10T09:00:00.000Z",
+      "modifiedDate": "2026-02-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\mehmet.y"
     },
     {
       "id": "81af14c1-1000-4017-a017-81af14c10017",
@@ -8870,7 +8889,10 @@ window.APP_ID_CONFIG = {
           "name": "ETL"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-03-10T09:00:00.000Z",
+      "modifiedDate": "2026-03-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\zeynep.a"
     },
     {
       "id": "fa8cfb85-1000-4021-a021-fa8cfb850021",
@@ -8894,7 +8916,10 @@ window.APP_ID_CONFIG = {
           "name": "ETL"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-04-10T09:00:00.000Z",
+      "modifiedDate": "2026-04-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\ayse.k"
     },
     {
       "id": "736ae249-1000-4025-a025-736ae2490025",
@@ -8922,7 +8947,10 @@ window.APP_ID_CONFIG = {
           "name": "Kritik"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-05-10T09:00:00.000Z",
+      "modifiedDate": "2026-11-05T13:20:00.000Z",
+      "modifiedByUserName": "SIRKET\\mehmet.y"
     },
     {
       "id": "8a8042be-1000-4030-a030-8a8042be0030",
@@ -8950,7 +8978,10 @@ window.APP_ID_CONFIG = {
           "name": "Kritik"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-06-10T09:00:00.000Z",
+      "modifiedDate": "2026-06-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\zeynep.a"
     },
     {
       "id": "035e2982-1000-4034-a034-035e29820034",
@@ -8974,7 +9005,10 @@ window.APP_ID_CONFIG = {
           "name": "Mashup"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-01-10T09:00:00.000Z",
+      "modifiedDate": "2026-01-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\ayse.k"
     },
     {
       "id": "7c3c1046-1000-4038-a038-7c3c10460038",
@@ -8998,7 +9032,10 @@ window.APP_ID_CONFIG = {
           "name": "Mashup"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-02-10T09:00:00.000Z",
+      "modifiedDate": "2026-02-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\mehmet.y"
     },
     {
       "id": "cfc0641d-1000-4045-a045-cfc0641d0045",
@@ -9022,7 +9059,10 @@ window.APP_ID_CONFIG = {
           "name": "Mashup"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-03-10T09:00:00.000Z",
+      "modifiedDate": "2026-11-05T13:20:00.000Z",
+      "modifiedByUserName": "SIRKET\\zeynep.a"
     },
     {
       "id": "aa66d130-1000-4048-a048-aa66d1300048",
@@ -9050,7 +9090,10 @@ window.APP_ID_CONFIG = {
           "name": "Gün içi"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-04-10T09:00:00.000Z",
+      "modifiedDate": "2026-04-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\ayse.k"
     },
     {
       "id": "850d3e43-1000-4051-a051-850d3e430051",
@@ -9074,7 +9117,10 @@ window.APP_ID_CONFIG = {
           "name": "ETL"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-05-10T09:00:00.000Z",
+      "modifiedDate": "2026-05-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\mehmet.y"
     },
     {
       "id": "5fb3ab56-1000-4054-a054-5fb3ab560054",
@@ -9098,7 +9144,10 @@ window.APP_ID_CONFIG = {
           "name": "ETL"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-06-10T09:00:00.000Z",
+      "modifiedDate": "2026-06-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\zeynep.a"
     },
     {
       "id": "3a5a1869-1000-4057-a057-3a5a18690057",
@@ -9122,7 +9171,10 @@ window.APP_ID_CONFIG = {
           "name": "ETL"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-01-10T09:00:00.000Z",
+      "modifiedDate": "2026-11-05T13:20:00.000Z",
+      "modifiedByUserName": "SIRKET\\ayse.k"
     },
     {
       "id": "516f78de-1000-4062-a062-516f78de0062",
@@ -9146,7 +9198,10 @@ window.APP_ID_CONFIG = {
           "name": "Mashup"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-02-10T09:00:00.000Z",
+      "modifiedDate": "2026-02-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\mehmet.y"
     },
     {
       "id": "ca4d5fa2-1000-4066-a066-ca4d5fa20066",
@@ -9174,7 +9229,10 @@ window.APP_ID_CONFIG = {
           "name": "Kritik"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-03-10T09:00:00.000Z",
+      "modifiedDate": "2026-03-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\zeynep.a"
     },
     {
       "id": "e162c017-1000-4071-a071-e162c0170071",
@@ -9193,7 +9251,10 @@ window.APP_ID_CONFIG = {
         "published": true
       },
       "tags": [],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-04-10T09:00:00.000Z",
+      "modifiedDate": "2026-04-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\ayse.k"
     },
     {
       "id": "5a40a6db-1000-4075-a075-5a40a6db0075",
@@ -9217,7 +9278,10 @@ window.APP_ID_CONFIG = {
           "name": "ETL"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-05-10T09:00:00.000Z",
+      "modifiedDate": "2026-11-05T13:20:00.000Z",
+      "modifiedByUserName": "SIRKET\\mehmet.y"
     },
     {
       "id": "d31e8d9f-1000-4079-a079-d31e8d9f0079",
@@ -9241,7 +9305,10 @@ window.APP_ID_CONFIG = {
           "name": "ETL"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-06-10T09:00:00.000Z",
+      "modifiedDate": "2026-06-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\zeynep.a"
     },
     {
       "id": "4bfc7463-1000-4083-a083-4bfc74630083",
@@ -9265,7 +9332,10 @@ window.APP_ID_CONFIG = {
           "name": "Mashup"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-01-10T09:00:00.000Z",
+      "modifiedDate": "2026-01-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\ayse.k"
     },
     {
       "id": "c4da5b27-1000-4087-a087-c4da5b270087",
@@ -9289,7 +9359,10 @@ window.APP_ID_CONFIG = {
           "name": "ETL"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-02-10T09:00:00.000Z",
+      "modifiedDate": "2026-02-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\mehmet.y"
     },
     {
       "id": "9f80c83a-1000-4090-a090-9f80c83a0090",
@@ -9313,7 +9386,10 @@ window.APP_ID_CONFIG = {
           "name": "Mashup"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-03-10T09:00:00.000Z",
+      "modifiedDate": "2026-11-05T13:20:00.000Z",
+      "modifiedByUserName": "SIRKET\\zeynep.a"
     },
     {
       "id": "185eaefe-1000-4094-a094-185eaefe0094",
@@ -9332,7 +9408,10 @@ window.APP_ID_CONFIG = {
         "published": true
       },
       "tags": [],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-04-10T09:00:00.000Z",
+      "modifiedDate": "2026-04-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\ayse.k"
     },
     {
       "id": "f3051c11-1000-4097-a097-f3051c110097",
@@ -9351,7 +9430,10 @@ window.APP_ID_CONFIG = {
         "published": true
       },
       "tags": [],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-05-10T09:00:00.000Z",
+      "modifiedDate": "2026-05-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\mehmet.y"
     },
     {
       "id": "a851f637-1000-4103-a103-a851f6370103",
@@ -9375,7 +9457,10 @@ window.APP_ID_CONFIG = {
           "name": "Mashup"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-06-10T09:00:00.000Z",
+      "modifiedDate": "2026-06-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\zeynep.a"
     },
     {
       "id": "212fdcfb-1000-4107-a107-212fdcfb0107",
@@ -9394,7 +9479,10 @@ window.APP_ID_CONFIG = {
         "published": true
       },
       "tags": [],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-01-10T09:00:00.000Z",
+      "modifiedDate": "2026-11-05T13:20:00.000Z",
+      "modifiedByUserName": "SIRKET\\ayse.k"
     },
     {
       "id": "5d9ed05d-1000-4109-a109-5d9ed05d0109",
@@ -9418,7 +9506,10 @@ window.APP_ID_CONFIG = {
           "name": "Mashup"
         }
       ],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-02-10T09:00:00.000Z",
+      "modifiedDate": "2026-02-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\mehmet.y"
     }
   ],
   "externalProgramTasks": [
@@ -9429,7 +9520,10 @@ window.APP_ID_CONFIG = {
       "path": "C:\\Scripts\\hata-mail.bat",
       "parameters": "TRN_Olay",
       "tags": [],
-      "customProperties": []
+      "customProperties": [],
+      "createdDate": "2026-03-10T09:00:00.000Z",
+      "modifiedDate": "2026-03-10T09:00:00.000Z",
+      "modifiedByUserName": "SIRKET\\zeynep.a"
     }
   ],
   "schemaEvents": [
@@ -10296,6 +10390,9 @@ interface Who {
   access: Access;
 }
 
+/** Tek yanıttaki en çok çalışma (en yeniler) */
+const MAX_RUNS = 20_000;
+
 @Controller('api')
 export class GraphController {
   private readonly policy: AccessPolicy;
@@ -10456,16 +10553,18 @@ export class GraphController {
     });
   }
 
-  /** Verilen task'ların [from,to] aralığındaki çalışmaları (alt panel) */
+  /** [from,to] aralığındaki çalışmalar: verilen task'lar ya da tum=true ise görülebilen tüm task'lar (yeniden eskiye) */
   @Post('runs/between')
-  async between(@Req() req: Request, @Query('ortam') id: string, @Body() body: { from: string; to: string; taskIds: string[] }) {
+  async between(@Req() req: Request, @Res() res: Response, @Query('ortam') id: string, @Body() body: { from: string; to: string; taskIds?: string[]; tum?: boolean }) {
     const w = this.who(req);
     const o = this.ortamFor(w, id);
-    return this.wrap(async () => {
+    const resp = await this.wrap(async () => {
       const vis = await this.visible(w, o.id);
-      const ids = (body?.taskIds ?? []).filter((t) => vis.has(t));
-      return { runs: this.ortam.runsBetween(o.id, Date.parse(body.from), Date.parse(body.to), ids).slice(0, 2000) };
+      const ids = body?.tum ? vis : (body?.taskIds ?? []).filter((t) => vis.has(t));
+      const runs = this.ortam.runsBetween(o.id, Date.parse(body.from), Date.parse(body.to), ids);
+      return { runs: runs.slice(0, MAX_RUNS), total: runs.length };
     });
+    this.send(req, res, { resp });
   }
 
   @Get('health')
@@ -11456,6 +11555,54 @@ function longestPath(comp: string[], next: Map<string, string[]>): number {
 
 <<<<<<<<<< BUNDLE END: server/src/graph/build-graph.ts >>>>>>>>>>
 
+<<<<<<<<<< BUNDLE FILE: server/src/graph/creators.ts >>>>>>>>>>
+import * as fs from 'fs';
+import * as path from 'path';
+import type { FlowGraph } from './model';
+import type { QrsTaskAudit } from '../qrs/qrs-types';
+
+/**
+ * Task'ı yaratan kullanıcı. QRS bunu saklamaz; yalnız oluşturma zamanı, son değiştirme zamanı ve son değiştiren vardır.
+ * Kayıt oluşturulduğundan beri değişmemişse son değiştiren = yaratan. Bu bilgi bir kez görülünce dosyaya yazılır ve
+ * task sonradan değişse de korunur. Değişmiş olarak ilk kez görülen task'ların yaratanı bilinemez.
+ */
+const AYNI_MS = 2_000;
+
+export class CreatorStore {
+  private map: Record<string, string> = {};
+  constructor(private readonly file: string | null) {
+    if (!file || !fs.existsSync(file)) return;
+    this.map = JSON.parse(fs.readFileSync(file, 'utf8'));
+  }
+
+  apply(graph: FlowGraph, raw: (QrsTaskAudit & { id: string })[]) {
+    let changed = false;
+    const byId = new Map(raw.map((r) => [r.id, r]));
+    for (const t of graph.tasks) {
+      const r = byId.get(t.id);
+      if (!r) continue;
+      const user = r.modifiedByUserName || undefined;
+      const c = Date.parse(r.createdDate ?? '');
+      const m = Date.parse(r.modifiedDate ?? '');
+      if (user && !this.map[t.id] && Math.abs(m - c) <= AYNI_MS) {
+        this.map[t.id] = user;
+        changed = true;
+      }
+      t.createdBy = this.map[t.id];
+      t.createdAt = r.createdDate;
+      t.modifiedBy = user;
+      t.modifiedAt = r.modifiedDate;
+    }
+    if (!changed || !this.file) return;
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    const tmp = `${this.file}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(this.map, null, 1));
+    fs.renameSync(tmp, this.file);
+  }
+}
+
+<<<<<<<<<< BUNDLE END: server/src/graph/creators.ts >>>>>>>>>>
+
 <<<<<<<<<< BUNDLE FILE: server/src/graph/model.ts >>>>>>>>>>
 /**
  * Akış grafı modeli. Sunucu üretir (build-graph.ts), arayüz aynı tipleri kullanır (web yalnız `import type` ile alır).
@@ -11510,6 +11657,11 @@ export interface TaskNode {
   sessionTimeoutMin?: number;
   /** QMC'de Zena etiketi taşıyor: dışarıdan (Zena) tetiklenir */
   zena: boolean;
+  /** Yaratan kullanıcı; yalnız kesin bilindiğinde (bkz. creators.ts) */
+  createdBy?: string;
+  createdAt?: string;
+  modifiedBy?: string;
+  modifiedAt?: string;
 }
 
 /** Birden çok önceki task'ı bekleyen (AND) olay tetikleyicisi için birleşme düğümü */
@@ -11643,6 +11795,15 @@ export interface RunRecord {
   node?: string;
 }
 
+/** Akış adımından önceki VE: tüm girişler ve bitişleri */
+export interface FlowJoin {
+  inputs: { taskId: string; stop: string }[];
+  /** izlenen girişin bitişinden son girişin bitişine */
+  waitMs: number;
+  /** geçmiş yeterince eski olmadığı için çalışması bulunamayan girişler */
+  missing: string[];
+}
+
 /** Toplam akışı oluşturan adım (kökten bu task'a) */
 export interface FlowStep {
   taskId: string;
@@ -11650,6 +11811,12 @@ export interface FlowStep {
   start: string;
   stop: string;
   durationMs?: number;
+  /** bu adım bir VE'den sonra başladı */
+  join?: FlowJoin;
+  /** önceki adımın (VE'de son girişin) bitişinden bu adımın başlangıcına */
+  waitMs: number;
+  /** bu adımın çalışma süresi */
+  loadMs: number;
 }
 
 /** Seçilen andan önceki son başarılı akış: zincir başından bu task'ın bitişine */
@@ -11970,6 +12137,7 @@ import type { AppIdEntry } from '../mashup/js-literal';
 import { loadMashupConfig } from '../mashup/mashup-source';
 import { makeSource, type SnapshotSource } from '../qrs/qrs-source';
 import { RunStore } from '../runs/run-store';
+import { CreatorStore } from '../graph/creators';
 import { flowTiming, incomingGroups, rootsOf, type FlowMemo } from '../runs/flow';
 import { statusAt } from '../runs/status';
 
@@ -11992,6 +12160,7 @@ interface OrtamState {
   groups?: ReturnType<typeof incomingGroups>;
   roots?: Map<string, string[]>;
   statusCache: Map<string, StatusResponse>;
+  creators: CreatorStore;
 }
 
 /**
@@ -12011,6 +12180,7 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
       const st: OrtamState = {
         cfg: o,
         statusCache: new Map(),
+        creators: new CreatorStore(cfg.server.dataDir ? path.join(cfg.server.dataDir, o.id, 'yaratanlar.json') : null),
         runs: new RunStore(cfg.server.dataDir ? path.join(cfg.server.dataDir, o.id, 'runs') : null, cfg.runs.keepDays, cfg.runs.hotDays),
       };
       try {
@@ -12087,6 +12257,7 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
       if (!st.source) throw new Error(st.sourceError ?? 'QRS kaynağı yok');
       const [snap, mashup] = await Promise.all([st.source.load(), this.loadMashup(st)]);
       const graph = buildGraph(snap, { zenaTags: st.cfg.zenaTags, complexDepth: st.cfg.complexDepth, mashup: mashup.entries });
+      st.creators.apply(graph, [...snap.reloadTasks, ...snap.externalProgramTasks]);
       st.current = {
         ortam: st.cfg.id,
         graph,
@@ -12293,15 +12464,15 @@ function simulate(raw: any, base: number, now: number, fail: Set<string>, tag: s
     const dur = /^ZENA/.test(t.name) ? 4_000 : (2 + (hash(id) % 14)) * 60_000 + (hash(id + 'x') % 50) * 1000;
     const ok = !fail.has(t.name);
     const start = at;
-    const stop = start + dur;
     if (start > now) return;
+    const stop = start + dur;
     const running = stop > now;
     out.push({
       id: `${tag}-${id}`,
       executionID: `${tag}-${id}`,
       taskID: id,
       appID: t.app?.id,
-      executingNodeName: 'qs-node1',
+      executingNodeName: `qs-node${1 + (hash(id) % 2)}`,
       status: running ? 2 : ok ? 7 : 8,
       startTime: new Date(start).toISOString(),
       stopTime: running ? '1753-01-01T00:00:00.000Z' : new Date(stop).toISOString(),
@@ -12448,7 +12619,14 @@ export interface QrsCustomPropertyValue {
   definition?: { name?: string };
 }
 
-export interface QrsReloadTask {
+/** QRS'in her kayıtta tuttuğu iz alanları (yaratan kullanıcı yoktur) */
+export interface QrsTaskAudit {
+  createdDate?: string;
+  modifiedDate?: string;
+  modifiedByUserName?: string;
+}
+
+export interface QrsReloadTask extends QrsTaskAudit {
   id: string;
   name: string;
   enabled: boolean;
@@ -12461,7 +12639,7 @@ export interface QrsReloadTask {
   taskSessionTimeout?: number;
 }
 
-export interface QrsExternalProgramTask {
+export interface QrsExternalProgramTask extends QrsTaskAudit {
   id: string;
   name: string;
   enabled: boolean;
@@ -12548,7 +12726,7 @@ export interface QrsSnapshot {
 <<<<<<<<<< BUNDLE END: server/src/qrs/qrs-types.ts >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: server/src/runs/flow.ts >>>>>>>>>>
-import type { FlowEdge, FlowGraph, FlowStep, FlowTiming, RunRecord } from '../graph/model';
+import type { FlowEdge, FlowGraph, FlowJoin, FlowStep, FlowTiming, RunRecord } from '../graph/model';
 
 /** Tetikleyici bir task'ı tetikledikten sonra hedefin başlamasına kadar beklenebilecek en uzun süre (kuyruk, düğüm yükü) */
 export const TRIGGER_SLACK_MS = 10 * 60_000;
@@ -12556,7 +12734,12 @@ export const TRIGGER_SLACK_MS = 10 * 60_000;
 interface Group {
   /** VE: hepsi; tek koşul: tek kaynak */
   sources: { taskId: string; state: FlowEdge['state'] }[];
+  /** VE ise: girişlerin birlikte sağlanması gereken pencere (ms) */
+  windowMs?: number;
 }
+
+/** VE penceresi tanımsızsa (0) girişlerin aranacağı süre */
+const DEFAULT_WINDOW_MS = 24 * 3600_000;
 
 /** task → gelen tetikleyici grupları (VE düğümleri açılmış) */
 export function incomingGroups(g: FlowGraph): Map<string, Group[]> {
@@ -12567,7 +12750,8 @@ export function incomingGroups(g: FlowGraph): Map<string, Group[]> {
   for (const t of g.tasks) {
     const groups: Group[] = [];
     for (const e of inc.get(t.id) ?? []) {
-      if (joins.has(e.source)) groups.push({ sources: (inc.get(e.source) ?? []).map((x) => ({ taskId: x.source, state: x.state })) });
+      const j = joins.get(e.source);
+      if (j) groups.push({ windowMs: j.windowMinutes * 60_000 || DEFAULT_WINDOW_MS, sources: (inc.get(e.source) ?? []).map((x) => ({ taskId: x.source, state: x.state })) });
       else groups.push({ sources: [{ taskId: e.source, state: e.state }] });
     }
     out.set(t.id, groups);
@@ -12581,19 +12765,60 @@ function findLast<T>(a: T[], f: (x: T) => boolean): T | undefined {
   return undefined;
 }
 
-type Origin = { start: number; root: string; steps: number; prev?: { tid: string; run: RunRecord } };
+type Hit = { tid: string; run: RunRecord };
+type Origin = { start: number; root: string; steps: number; prev?: Hit; join?: { inputs: Hit[]; missing: string[] } };
 /** Aynı durum hesabında task'lar arasında paylaşılan önbellek (çalışma kimliği → köken) */
 export type FlowMemo = Map<string, Origin>;
+
+/** Bu tetikleyici, `at` anında başlayan çalışmayı başlatmış olabilir mi; olabilirse giriş çalışmaları */
+function matchGroup(g: Group, at: number, runsOf: (id: string) => RunRecord[]): { inputs: Hit[]; missing: string[] } | undefined {
+  const inputs: Hit[] = [];
+  const none: string[] = [];
+  for (const src of g.sources) {
+    const want = src.state === 'fail' ? 'fail' : 'success';
+    const run = findLast(runsOf(src.taskId), (r) => !!r.stop && r.state === want && Date.parse(r.stop) <= at + 5_000);
+    if (run) inputs.push({ tid: src.taskId, run });
+    else none.push(src.taskId);
+  }
+  if (!inputs.length) return undefined;
+  const lastStop = Math.max(...inputs.map((p) => Date.parse(p.run.stop!)));
+  if (lastStop < at - TRIGGER_SLACK_MS) return undefined;
+  if (!g.windowMs) return { inputs, missing: [] };
+  const from = lastStop - g.windowMs;
+  // pencerede uygun çalışması olmayan giriş: geçmişimiz pencereyi kapsıyorsa VE sağlanmamıştır (task başka yolla başladı)
+  if (inputs.some((p) => Date.parse(p.run.stop!) < from)) return undefined;
+  if (none.some((id) => runsOf(id).some((r) => Date.parse(r.start!) <= from))) return undefined;
+  return { inputs, missing: none };
+}
+
+/** Adımın süresini parçalara ayırır; parçaların toplamı önceki adımın bitişinden bu adımın bitişine eşittir */
+function step({ tid, run }: Hit, o: Origin): FlowStep {
+  const stop = Date.parse(run.stop!);
+  let base = o.prev ? Date.parse(o.prev.run.stop!) : Date.parse(run.start!);
+  let join: FlowJoin | undefined;
+  if (o.join) {
+    const lastStop = Math.max(...o.join.inputs.map((p) => Date.parse(p.run.stop!)));
+    join = {
+      inputs: o.join.inputs.map((p) => ({ taskId: p.tid, stop: p.run.stop! })).sort((a, b) => (a.stop < b.stop ? -1 : 1)),
+      waitMs: lastStop - base,
+      missing: o.join.missing,
+    };
+    base = lastStop;
+  }
+  const total = Math.max(0, stop - base);
+  const waitMs = Math.min(total, Math.max(0, Date.parse(run.start!) - base));
+  return { taskId: tid, runId: run.id, start: run.start!, stop: run.stop!, durationMs: run.durationMs, join, waitMs, loadMs: total - waitMs };
+}
 
 /**
  * Seçilen andan önceki son başarılı yüklemenin toplam akış süresi: zincirin başındaki task'ın başlamasından bu task'ın
  * bitişine kadar. Öncüller geriye doğru izlenir: her tetikleyici grubu için, bu çalışma başlamadan hemen önce
- * (TRIGGER_SLACK_MS içinde) koşulu sağlayacak şekilde biten öncül çalışması aranır; VE'de tüm girişler.
+ * (TRIGGER_SLACK_MS içinde) koşulu sağlayacak şekilde biten öncül çalışması aranır. VE'yi son biten giriş tetikler:
+ * yalnız onun hemen önce bitmiş olması beklenir, diğer girişler VE penceresi içinde daha erken bitmiş olabilir.
  * Hiçbir grup eşleşmezse (elle/zamanlı/Zena başlatma) zincir bu task'ta başlar.
  * path: en erken başlayan kökten bu task'a kadar izlenen adımlar.
  */
 export function flowTiming(taskId: string, at: number, groups: Map<string, Group[]>, runsOf: (id: string) => RunRecord[], limitMin: number, memo: FlowMemo = new Map()): FlowTiming | undefined {
-  const done = (r: RunRecord) => r.stop && r.state !== 'running' && r.state !== 'unknown';
   const last = findLast(runsOf(taskId), (r) => r.state === 'success' && !!r.stop && Date.parse(r.stop) <= at);
   if (!last) return undefined;
   const visiting = new Set<string>();
@@ -12606,19 +12831,10 @@ export function flowTiming(taskId: string, at: number, groups: Map<string, Group
     if (visiting.has(k)) return best;
     visiting.add(k);
     for (const g of groups.get(tid) ?? []) {
-      const preds: { tid: string; run: RunRecord }[] = [];
-      for (const src of g.sources) {
-        const want = src.state === 'fail' ? 'fail' : 'success';
-        const p = findLast(runsOf(src.taskId), (r) => !!done(r) && r.state === want && Date.parse(r.stop!) <= s + 5_000 && Date.parse(r.stop!) >= s - TRIGGER_SLACK_MS);
-        if (!p) {
-          preds.length = 0;
-          break;
-        }
-        preds.push({ tid: src.taskId, run: p });
-      }
-      for (const p of preds) {
+      const m = matchGroup(g, s, runsOf);
+      for (const p of m?.inputs ?? []) {
         const o = origin(p.tid, p.run);
-        if (o.start < best.start) best = { start: o.start, root: o.root, steps: o.steps + 1, prev: p };
+        if (o.start < best.start) best = { start: o.start, root: o.root, steps: o.steps + 1, prev: p, join: g.windowMs ? m : undefined };
       }
     }
     visiting.delete(k);
@@ -12626,12 +12842,14 @@ export function flowTiming(taskId: string, at: number, groups: Map<string, Group
     return best;
   };
   const o = origin(taskId, last);
-  const path: FlowStep[] = [];
-  let cur: { tid: string; run: RunRecord } | undefined = { tid: taskId, run: last };
+  const chain: { hit: Hit; o: Origin }[] = [];
+  let cur: Hit | undefined = { tid: taskId, run: last };
   for (let guard = 0; cur && guard < 200; guard++) {
-    path.unshift({ taskId: cur.tid, runId: cur.run.id, start: cur.run.start!, stop: cur.run.stop!, durationMs: cur.run.durationMs });
-    cur = memo.get(cur.run.id)?.prev;
+    const co: Origin = memo.get(cur.run.id)!;
+    chain.unshift({ hit: cur, o: co });
+    cur = co.prev;
   }
+  const path = chain.map(({ hit, o: co }) => step(hit, co));
   const stop = Date.parse(last.stop!);
   const durationMs = stop - o.start;
   return {
@@ -12690,10 +12908,10 @@ export function runState(status: number): RunState {
 const realTime = (t?: string) => (t && !t.startsWith('1753') ? t : undefined);
 
 export function toRecord(r: QrsExecutionResult): RunRecord | null {
-  const start = realTime(r.startTime);
-  if (!r.taskID || !start) return null; // hiç başlamamış
   const stop = realTime(r.stopTime);
   const state = runState(r.status);
+  const start = realTime(r.startTime);
+  if (!r.taskID || !start) return null; // hiç başlamamış
   return {
     id: r.executionID || r.id,
     taskId: r.taskID,
@@ -12703,7 +12921,7 @@ export function toRecord(r: QrsExecutionResult): RunRecord | null {
     start,
     stop: state === 'running' ? undefined : stop,
     durationMs: r.duration || (stop ? Date.parse(stop) - Date.parse(start) : undefined),
-    node: r.executingNodeName,
+    node: r.executingNodeName || undefined,
   };
 }
 
@@ -13060,6 +13278,14 @@ describe('API', () => {
     expect(g.body.graph.tasks.map((t: { id: string }) => t.id)).toEqual(['a']);
     expect(g.body.hiddenTasks).toBe(1);
     await request(app.getHttpServer()).get('/api/runs/task?ortam=prod&taskId=b').set('Cookie', c).expect(404);
+  });
+
+  it('tüm ortamın çalışmaları yalnız görülebilen task\'ları içerir', async () => {
+    const http = app.getHttpServer();
+    const body = { from: new Date(now - 3600_000).toISOString(), to: new Date(now + 60_000).toISOString(), tum: true };
+    await request(http).post('/api/refresh?ortam=prod').set('Cookie', await login('admin')).expect(201);
+    const r = await request(http).post('/api/runs/between?ortam=prod').set('Cookie', await login('SIRKET\\ops')).send(body).expect(201);
+    expect(r.body).toMatchObject({ total: 1, runs: [{ taskId: 'a' }] });
   });
 
   it('durum ve çalışmalar; QRS hatasında eski graf + hata', async () => {
@@ -13533,6 +13759,81 @@ describe('zincir başı yeniden başlayınca', () => {
 
 <<<<<<<<<< BUNDLE END: server/test/v11.spec.ts >>>>>>>>>>
 
+<<<<<<<<<< BUNDLE FILE: server/test/v13.spec.ts >>>>>>>>>>
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { CreatorStore } from '../src/graph/creators';
+import type { FlowGraph, RunRecord } from '../src/graph/model';
+import { flowTiming, type incomingGroups } from '../src/runs/flow';
+
+const DK = 60_000;
+const T0 = Date.parse('2026-12-22T00:00:00Z');
+const T = (min: number) => new Date(T0 + min * DK).toISOString();
+const run = (taskId: string, s: number, e: number, state: RunRecord['state'] = 'success'): RunRecord => ({ id: `${taskId}@${s}`, taskId, status: 7, state, start: T(s), stop: T(e), durationMs: (e - s) * DK });
+
+describe('VE sonrası toplam akış süresi', () => {
+  type Groups = ReturnType<typeof incomingGroups>;
+  // a ─┐
+  //    VE (6 sa) → c → d
+  // b ─┘
+  const groups: Groups = new Map([
+    ['a', []],
+    ['b', []],
+    ['c', [{ windowMs: 360 * DK, sources: [{ taskId: 'a', state: 'success' }, { taskId: 'b', state: 'success' }] }]],
+    ['d', [{ sources: [{ taskId: 'c', state: 'success' }] }]],
+  ]);
+  const flow = (runs: RunRecord[], id = 'd') => {
+    const by = (t: string) => runs.filter((r) => r.taskId === t).sort((x, y) => (x.start! < y.start! ? -1 : 1));
+    return flowTiming(id, T0 + 10_000 * DK, groups, by, 0)!;
+  };
+
+  it('girişlerden biri saatler önce bitse de akış sıfırlanmaz; VE bekleme süresi ve girişleri adımda', () => {
+    const f = flow([run('a', 0, 20), run('b', 100, 180), run('c', 181, 200), run('d', 202, 210)]);
+    expect(f).toMatchObject({ rootTaskId: 'a', steps: 3, durationMs: 210 * DK });
+    expect(f.path.map((p) => p.taskId)).toEqual(['a', 'c', 'd']);
+    expect(f.path[1]).toMatchObject({ waitMs: 1 * DK, loadMs: 19 * DK, join: { waitMs: 160 * DK, missing: [] } });
+    expect(f.path[1].join!.inputs).toEqual([{ taskId: 'a', stop: T(20) }, { taskId: 'b', stop: T(180) }]);
+    // parçaların toplamı = toplam akış süresi
+    expect(f.path.reduce((n, p) => n + p.waitMs + p.loadMs + (p.join?.waitMs ?? 0), 0)).toBe(f.durationMs);
+  });
+
+  it('girişin çalışması geçmişten eskiyse bulunanla devam eder ve eksik olarak bildirir', () => {
+    const f = flow([run('b', 100, 180), run('c', 181, 200)], 'c');
+    expect(f).toMatchObject({ rootTaskId: 'b', steps: 2 });
+    expect(f.path[1].join!.missing).toEqual(['a']);
+  });
+
+  it("VE sağlanmamışsa (diğer giriş pencere dışında ya da hatalı) task kendi başına başlamış sayılır", () => {
+    expect(flow([run('a', 0, 20), run('b', 900, 950), run('c', 951, 960)], 'c')).toMatchObject({ rootTaskId: 'c', steps: 1 });
+    expect(flow([run('a', 0, 20, 'fail'), run('b', 900, 950), run('c', 951, 960)], 'c')).toMatchObject({ rootTaskId: 'c', steps: 1 });
+  });
+
+  it('son giriş task başlamadan çok önce bittiyse bağ kurulmaz', () => {
+    expect(flow([run('a', 0, 20), run('b', 10, 30), run('c', 90, 100)], 'c')).toMatchObject({ rootTaskId: 'c' });
+  });
+});
+
+describe("task'ı yaratan", () => {
+  const graph = () => ({ tasks: [{ id: 't1' }, { id: 't2' }] }) as unknown as FlowGraph;
+  const t = '2026-05-01T08:00:00.000Z';
+  it('hiç değişmemişken görülen yaratan saklanır, sonradan değişse de korunur; diğerleri bilinmez', () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'qta-')), 'prod', 'yaratanlar.json');
+    const g1 = graph();
+    new CreatorStore(file).apply(g1, [
+      { id: 't1', createdDate: t, modifiedDate: t, modifiedByUserName: 'S\\ali' },
+      { id: 't2', createdDate: t, modifiedDate: '2026-06-01T08:00:00.000Z', modifiedByUserName: 'S\\veli' },
+    ]);
+    expect(g1.tasks[0]).toMatchObject({ createdBy: 'S\\ali' });
+    expect(g1.tasks[1]).toMatchObject({ createdBy: undefined, modifiedBy: 'S\\veli' });
+    const g2 = graph();
+    new CreatorStore(file).apply(g2, [{ id: 't1', createdDate: t, modifiedDate: '2026-07-01T08:00:00.000Z', modifiedByUserName: 'S\\veli' }]);
+    expect(g2.tasks[0]).toMatchObject({ createdBy: 'S\\ali', modifiedBy: 'S\\veli' });
+  });
+});
+
+<<<<<<<<<< BUNDLE END: server/test/v13.spec.ts >>>>>>>>>>
+
 <<<<<<<<<< BUNDLE FILE: server/tsconfig.build.json >>>>>>>>>>
 {
   "extends": "./tsconfig.json",
@@ -13843,8 +14144,9 @@ export const fetchGraph = (ortam: string) => call<GraphResponse>('GET', `api/gra
 export const refreshGraph = (ortam: string) => call<GraphResponse>('POST', `api/refresh?${q({ ortam })}`);
 export const fetchStatus = (ortam: string, at?: string) => call<StatusResponse>('GET', `api/status?${q({ ortam, at })}`);
 export const fetchTaskRuns = (ortam: string, taskId: string, tum = false) => call<{ runs: RunRecord[]; more?: boolean }>('GET', `api/runs/task?${q({ ortam, taskId, tum: tum ? '1' : undefined })}`);
-export const fetchRunsBetween = (ortam: string, from: string, to: string, taskIds: string[]) =>
-  call<{ runs: RunRecord[] }>('POST', `api/runs/between?${q({ ortam })}`, { from, to, taskIds });
+/** taskIds null: görülebilen tüm task'lar */
+export const fetchRunsBetween = (ortam: string, from: string, to: string, taskIds: string[] | null) =>
+  call<{ runs: RunRecord[]; total: number }>('POST', `api/runs/between?${q({ ortam })}`, taskIds ? { from, to, taskIds } : { from, to, tum: true });
 
 <<<<<<<<<< BUNDLE END: web/src/api.ts >>>>>>>>>>
 
@@ -13970,7 +14272,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
   const [mode, setMode] = useState<ViewMode>(init.mode ?? 'both');
   const [showDisabled, setShowDisabled] = useState(true);
   const [selected, setSelected] = useState<string>();
-  const [filter, setFilter] = useState<TaskFilter>({ q: '', stream: '', tag: '', showDisabled: true, type: '' });
+  const [filter, setFilter] = useState<TaskFilter>({ q: '', stream: '', tag: '', showDisabled: true, type: '', node: '', person: '' });
   const [rangeH, setRangeH] = useState(24);
   const { lay, toggle, open, maximize, resize } = useLayout();
 
@@ -14036,14 +14338,10 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
   const ix = useMemo(() => (resp ? indexGraph(resp.graph) : undefined), [resp]);
   const warnings = useMemo(() => (resp ? [...resp.graph.warnings, ...longFlowWarnings(resp.graph, status?.statuses ?? {})] : []), [resp, status]);
 
-  // ilk açılış: odak yoksa en büyük zincir
+  // bağlantıdaki odak bu ortamda yoksa (silinmiş task, başka ortam) seçimsiz açılır
   useEffect(() => {
-    if (!resp || !ix) return;
-    if (focus.some((id) => ix.tasks.has(id) || ix.mashups.has(id))) return;
-    const c = resp.graph.chains[0];
-    setFocus(c ? c.roots : []);
-    if (c) setMode('chain');
-  }, [resp, ix]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (ix && focus.length && !focus.some((id) => ix.tasks.has(id) || ix.mashups.has(id) || ix.joins.has(id))) setFocus([]);
+  }, [ix]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const p = new URLSearchParams();
@@ -14055,7 +14353,10 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
   }, [focus, mode, ortam, atInput, me.ortamlar.length]);
 
   const sub = useMemo(() => (ix ? subgraph(ix, focus, mode, showDisabled) : undefined), [ix, focus, mode, showDisabled]);
-  const visibleTasks = useMemo(() => (sub && ix ? sub.nodeIds.filter((id) => ix.tasks.has(id)) : []), [sub, ix]);
+  const visibleTasks = useMemo(() => (!sub || !ix ? [] : focus.length ? sub.nodeIds.filter((id) => ix.tasks.has(id)) : [...ix.tasks.keys()]), [sub, ix, focus]);
+  const [allRuns, setAllRuns] = useState(false);
+  const runsPanel = (tum: boolean) =>
+    ix && <RunsPanel ix={ix} ortam={ortam} taskIds={visibleTasks} all={tum} at={at} live={!atInput} version={status?.runsUpdatedAt} onSelect={(id) => select(id)} rangeH={rangeH} setRangeH={setRangeH} onScope={focus.length ? setAllRuns : undefined} />;
 
   const select = (id: string | undefined) => {
     setSelected(id);
@@ -14156,7 +14457,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
           {busy ? 'Okunuyor…' : '⟳ Yenile'}
         </button>
         {me.auth !== 'none' && (
-          <div className="user" title={me.groups.join('\n')}>
+          <div className="user">
             <span>{me.user}</span>
             <button className="link" onClick={onLogout}>
               Çıkış
@@ -14203,9 +14504,16 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                       Odak: <b>{focusName}</b>
                     </>
                   ) : (
-                    'Soldan bir task, zincir, mashup ya da uyarı seçin'
+                    <>
+                      <b>Tüm ortam</b> <span className="muted small">akış için soldan seçim yapın</span>
+                    </>
                   )}
                 </span>
+                {focus.length > 0 && (
+                  <>
+                <button className="clear-focus" onClick={() => (setFocus([]), setSelected(undefined))} title="Seçimi kaldırır, tüm ortamın çalışmalarını gösterir">
+                  ✕ Seçimi temizle
+                </button>
                 <div className="seg">
                   {MODES.map((m) => (
                     <button key={m.id} className={mode === m.id ? 'on' : ''} title={m.title} onClick={() => setMode(m.id)}>
@@ -14216,6 +14524,8 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                 <label className="chk">
                   <input type="checkbox" checked={showDisabled} onChange={(e) => setShowDisabled(e.target.checked)} /> Pasifleri göster
                 </label>
+                  </>
+                )}
                 <span className="muted small">
                   {visibleTasks.length} task
                   {counts.running > 0 && <> · <span className="c-run">{counts.running} çalışıyor</span></>}
@@ -14229,9 +14539,9 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                     <FlowView ix={ix} sub={sub} focus={focus} selected={selected} showDisabled={showDisabled} statuses={statuses} at={at} posKey={`qta.konum.${ortam}`} onSelect={select} onFocus={focusTask} fitKey={fitKey} tam={tam === 'canvas'} onTam={() => maximize('canvas')} />
                   </ReactFlowProvider>
                 ) : (
-                  <div className="empty">Soldan bir task, zincir, mashup ya da uyarı seçin.</div>
+                  <div className="all-runs">{runsPanel(true)}</div>
                 )}
-                <div className="legend">
+                {focus.length > 0 && <div className="legend">
                   <span>
                     <i className="sw st-success" /> başarılı
                   </span>
@@ -14256,7 +14566,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                   <span>
                     <i className="sw mashup" /> mashup app
                   </span>
-                </div>
+                </div>}
               </div>
             </section>
             {!R.col && <Splitter dir="v" size={R.size} sign={-1} collapsed={R.col} onResize={(s) => resize('right', s)} onToggle={() => toggle('right')} title="Sağ panel" />}
@@ -14274,6 +14584,9 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
               </div>
             )}
           </div>
+          {/* seçim yokken çalışmalar ortadaki alanda; alt panel yalnız akış görünürken */}
+          {focus.length > 0 && (
+            <>
           {!B.col && <Splitter dir="h" size={B.size} sign={-1} collapsed={B.col} onResize={(s) => resize('bottom', s)} onToggle={() => toggle('bottom')} title="Alt panel" />}
           <div className={`panel bottom ${B.col && tam !== 'bottom' ? 'kapali' : ''}`} style={B.col && tam !== 'bottom' ? undefined : { height: B.size }}>
             <div className="sp-tabs">
@@ -14291,8 +14604,10 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                 </button>
               )}
             </div>
-            {(!B.col || tam === 'bottom') && <RunsPanel ix={ix} ortam={ortam} taskIds={visibleTasks} at={at} version={status?.runsUpdatedAt} onSelect={(id) => select(id)} rangeH={rangeH} setRangeH={setRangeH} />}
+            {(!B.col || tam === 'bottom') && runsPanel(allRuns)}
           </div>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -14302,10 +14617,10 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
 <<<<<<<<<< BUNDLE END: web/src/App.tsx >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: web/src/components/Details.tsx >>>>>>>>>>
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { fetchTaskRuns } from '../api';
-import { fmtShort, fmtTime, formatBytes, formatDuration, formatWindow, type GraphIndex } from '../core/traverse';
-import type { FlowEdge, RunRecord, TaskStatusAt } from '../core/types';
+import { fmtDate, fmtShort, fmtTime, formatBytes, formatDuration, formatWindow, type GraphIndex } from '../core/traverse';
+import type { FlowEdge, FlowStep, RunRecord, TaskStatusAt } from '../core/types';
 import { STATE_LABEL } from './nodes';
 
 interface Props {
@@ -14350,14 +14665,16 @@ function TaskRuns({ ortam, taskId, version, at }: { ortam: string; taskId: strin
         <tr>
           <th>Başlangıç</th>
           <th>Süre</th>
+          <th>Node</th>
           <th>Sonuç</th>
         </tr>
       </thead>
       <tbody>
         {runs.map((r) => (
-          <tr key={r.id} className={Date.parse(r.start!) > at ? 'future' : ''} title={`Bitiş: ${fmtTime(r.stop) || '-'}\nSunucu: ${r.node ?? '-'}\nQRS durum kodu: ${r.status}`}>
+          <tr key={r.id} className={Date.parse(r.start!) > at ? 'future' : ''} title={`Bitiş: ${fmtTime(r.stop) || '-'}\nQRS durum kodu: ${r.status}`}>
             <td>{fmtShort(r.start, Date.now())}</td>
             <td>{r.state === 'running' ? formatDuration(Date.now() - Date.parse(r.start!)) : formatDuration(r.durationMs)}</td>
+            <td className="muted">{r.node ?? '-'}</td>
             <td>
               <span className={`pill st-${r.state}`}>{STATE_LABEL[r.state]}</span>
             </td>
@@ -14374,15 +14691,12 @@ function TaskRuns({ ortam, taskId, version, at }: { ortam: string; taskId: strin
 function FlowBox({ flow, at, name, onFocus }: { flow: NonNullable<TaskStatusAt['flow']>; at: number; name: (id: string) => string; onFocus: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const steps = flow.path ?? [];
-  let runSum = 0;
-  let waitSum = 0;
-  const rows = steps.map((p, i) => {
-    const wait = i ? Math.max(0, Date.parse(p.start) - Date.parse(steps[i - 1].stop)) : 0;
-    const dur = p.durationMs ?? Date.parse(p.stop) - Date.parse(p.start);
-    runSum += dur;
-    waitSum += wait;
-    return { ...p, wait, dur };
-  });
+  const sum = (f: (p: FlowStep) => number) => steps.reduce((n, p) => n + f(p), 0);
+  const link = (id: string) => (
+    <a href="#" onClick={(ev) => (ev.preventDefault(), onFocus(id))}>
+      {name(id)}
+    </a>
+  );
   return (
     <div className={`flow-box ${flow.tooLong ? 'long' : ''}`}>
       <div>
@@ -14405,30 +14719,48 @@ function FlowBox({ flow, at, name, onFocus }: { flow: NonNullable<TaskStatusAt['
               <th>#</th>
               <th>Task</th>
               <th>Bekleme</th>
-              <th>Başlangıç</th>
               <th>Süre</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
-              <tr key={r.runId} title={`Başlangıç ${fmtTime(r.start)}\nBitiş ${fmtTime(r.stop)}`}>
-                <td>{i + 1}</td>
-                <td>
-                  <a href="#" onClick={(ev) => (ev.preventDefault(), onFocus(r.taskId))}>
-                    {name(r.taskId)}
-                  </a>
-                </td>
-                <td className="muted">{i ? formatDuration(r.wait) : '-'}</td>
-                <td>{fmtShort(r.start, at)}</td>
-                <td>{formatDuration(r.dur)}</td>
-              </tr>
+            {steps.map((r, i) => (
+              <Fragment key={r.runId}>
+                {r.join && (
+                  <tr className="ve-row">
+                    <td>
+                      <b className="purple">VE</b>
+                    </td>
+                    <td>
+                      {r.join.inputs.map((x, k) => (
+                        <div key={x.taskId}>
+                          {link(x.taskId)} <span className="muted">{fmtShort(x.stop, at)} bitti{k === r.join!.inputs.length - 1 ? ' (son)' : ''}</span>
+                        </div>
+                      ))}
+                      {r.join.missing.map((x) => (
+                        <div key={x} className="muted">
+                          {name(x)}: çalışması geçmişte yok
+                        </div>
+                      ))}
+                    </td>
+                    <td title="Önceki adım bittikten sonra VE'nin son girişini bekleme">{formatDuration(r.join.waitMs)}</td>
+                    <td />
+                  </tr>
+                )}
+                <tr title={`Başlangıç ${fmtTime(r.start)}\nBitiş ${fmtTime(r.stop)}`}>
+                  <td>{i + 1}</td>
+                  <td>
+                    {link(r.taskId)} <span className="muted">{fmtShort(r.start, at)}</span>
+                  </td>
+                  <td className="muted">{i ? formatDuration(r.waitMs) : '-'}</td>
+                  <td>{formatDuration(r.loadMs)}</td>
+                </tr>
+              </Fragment>
             ))}
             <tr className="sum">
               <td />
               <td>Toplam</td>
-              <td>{formatDuration(waitSum)}</td>
-              <td />
-              <td>{formatDuration(runSum)}</td>
+              <td>{formatDuration(sum((p) => p.waitMs + (p.join?.waitMs ?? 0)))}</td>
+              <td>{formatDuration(sum((p) => p.loadMs))}</td>
             </tr>
           </tbody>
         </table>
@@ -14443,7 +14775,7 @@ export function Details({ ix, id, ortam, status, at, runsVersion, onFocus }: Pro
   const t = ix.tasks.get(id);
   const j = ix.joins.get(id);
   const m = ix.mashups.get(id);
-  const name = (x: string) => ix.tasks.get(x)?.name ?? (x.startsWith('join:') ? 'VE birleşmesi' : x);
+  const name = (x: string) => ix.tasks.get(x)?.name ?? ix.mashups.get(x)?.key ?? (x.startsWith('join:') ? 'VE birleşmesi' : x);
 
   /** gelen tetikleyiciler: join üzerinden gelenler tek grup */
   const incoming = (tid: string) => {
@@ -14507,7 +14839,7 @@ export function Details({ ix, id, ortam, status, at, runsVersion, onFocus }: Pro
                 <dd>{t.app.fileSize != null ? formatBytes(t.app.fileSize) : <span className="muted">bilinmiyor</span>}</dd>
                 {t.app.owner && (
                   <>
-                    <dt>Sahip</dt>
+                    <dt>App sahibi</dt>
                     <dd>{t.app.owner}</dd>
                   </>
                 )}
@@ -14519,6 +14851,22 @@ export function Details({ ix, id, ortam, status, at, runsVersion, onFocus }: Pro
                 )}
               </>
             )}
+            <dt>Yaratan</dt>
+            <dd title="Qlik task'ı yaratanı saklamaz. Task hiç değişmemişken görüldüyse kesin bilinir; sonradan değişse de korunur.">
+              {t.createdBy ?? <span className="muted">bilinmiyor</span>}
+              {t.createdAt && <span className="muted small"> · {fmtDate(t.createdAt)}</span>}
+            </dd>
+            {t.modifiedBy && t.modifiedAt !== t.createdAt && (
+              <>
+                <dt>Son değiştiren</dt>
+                <dd>
+                  {t.modifiedBy}
+                  <span className="muted small"> · {fmtDate(t.modifiedAt)}</span>
+                </dd>
+              </>
+            )}
+            <dt>Node</dt>
+            <dd title="Seçilen ana göre son çalışmanın yapıldığı node">{(status?.running ?? status?.last)?.node ?? <span className="muted">-</span>}</dd>
             <dt>Yeniden dene</dt>
             <dd>{t.maxRetries != null ? (t.maxRetries ? `${t.maxRetries} kez` : 'yok') : <span className="muted">-</span>}</dd>
             <dt>Zaman aşımı</dt>
@@ -15135,12 +15483,53 @@ export const nodeTypes = { task: TaskCard, join: JoinDot, sched: SchedPill, mash
 
 <<<<<<<<<< BUNDLE END: web/src/components/nodes.tsx >>>>>>>>>>
 
+<<<<<<<<<< BUNDLE FILE: web/src/components/PersonSelect.tsx >>>>>>>>>>
+import { useMemo } from 'react';
+import { people } from '../core/traverse';
+import type { TaskNode } from '../core/types';
+
+/** Yaratan / son değiştiren / app sahibi seçimi */
+export function PersonSelect({ tasks, value, onChange }: { tasks: Iterable<TaskNode>; value: string; onChange: (v: string) => void }) {
+  const groups = useMemo(() => people(tasks), [tasks]);
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} title="Task'ı yaratan, son değiştiren ya da app sahibi">
+      <option value="">Tüm kişiler</option>
+      {groups.map((g) => (
+        <optgroup key={g.key} label={g.label}>
+          {g.users.map((u) => (
+            <option key={u} value={g.key + u}>
+              {u}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
+<<<<<<<<<< BUNDLE END: web/src/components/PersonSelect.tsx >>>>>>>>>>
+
 <<<<<<<<<< BUNDLE FILE: web/src/components/RunsPanel.tsx >>>>>>>>>>
 import { useEffect, useMemo, useState } from 'react';
 import { fetchRunsBetween } from '../api';
-import { fmtShort, formatDuration, type GraphIndex } from '../core/traverse';
+import { fmtShort, formatDuration, matchPerson, norm, type GraphIndex } from '../core/traverse';
 import type { RunRecord } from '../core/types';
+import { PersonSelect } from './PersonSelect';
 import { STATE_LABEL } from './nodes';
+
+interface Props {
+  ix: GraphIndex;
+  ortam: string;
+  taskIds: string[];
+  all: boolean;
+  at: number;
+  live: boolean;
+  version?: string;
+  onSelect: (id: string) => void;
+  rangeH: number;
+  setRangeH: (h: number) => void;
+  onScope?: (all: boolean) => void;
+}
 
 const RANGES = [
   { h: 2, label: 'Son 2 saat' },
@@ -15149,26 +15538,65 @@ const RANGES = [
   { h: 24 * 7, label: 'Son 7 gün' },
 ];
 
-/** Alt panel: görünümdeki task'ların seçilen andan önceki çalışmaları */
-export function RunsPanel({ ix, ortam, taskIds, at, version, onSelect, rangeH, setRangeH }: { ix: GraphIndex; ortam: string; taskIds: string[]; at: number; version?: string; onSelect: (id: string) => void; rangeH: number; setRangeH: (h: number) => void }) {
+type Durum = 'running' | 'fail' | 'success';
+const PAGE = 300;
+
+/**
+ * Çalışmalar: görünümdeki task'ların ya da (all) tüm ortamın seçilen andan önceki çalışmaları.
+ * onScope verilirse iki kapsam arasında geçiş düğmesi gösterilir.
+ */
+export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect, rangeH, setRangeH, onScope }: Props) {
   const [runs, setRuns] = useState<RunRecord[]>();
+  const [total, setTotal] = useState(0);
   const [err, setErr] = useState<string>();
-  const [only, setOnly] = useState<'' | 'fail' | 'running'>('');
-  const ids = useMemo(() => taskIds.slice().sort().join(','), [taskIds]);
+  const [only, setOnly] = useState<Durum[]>([]);
+  const [q, setQ] = useState('');
+  const [node, setNode] = useState('');
+  const [person, setPerson] = useState('');
+  const [limit, setLimit] = useState(PAGE);
+  const ids = useMemo(() => (all ? '*' : taskIds.slice().sort().join(',')), [taskIds, all]);
+  // "şimdi" modunda yalnız çalışmalar yeniden okununca, geçmiş bir anda o an değişince yeniden istenir
+  const when = live ? version : at;
   useEffect(() => {
-    if (!taskIds.length) return setRuns([]);
-    let live = true;
-    fetchRunsBetween(ortam, new Date(at - rangeH * 3600_000).toISOString(), new Date(at).toISOString(), taskIds)
-      .then((r) => live && (setRuns(r.runs), setErr(undefined)))
-      .catch((e) => live && setErr((e as Error).message));
+    if (!all && !taskIds.length) return setRuns([]);
+    let on = true;
+    fetchRunsBetween(ortam, new Date(at - rangeH * 3600_000).toISOString(), new Date(at).toISOString(), all ? null : taskIds)
+      .then((r) => on && (setRuns(r.runs), setTotal(r.total), setErr(undefined)))
+      .catch((e) => on && setErr((e as Error).message));
     return () => {
-      live = false;
+      on = false;
     };
-  }, [ortam, ids, at, rangeH, version]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = (runs ?? []).filter((r) => !only || r.state === only);
+  }, [ortam, ids, when, rangeH]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setLimit(PAGE), [ortam, ids, rangeH, only, q, node, person]);
+
+  /** seçilen anda henüz bitmemişse çalışıyor sayılır */
+  const stateAt = (r: RunRecord) => (r.stop && Date.parse(r.stop) <= at ? r.state : 'running');
+  const nodes = useMemo(() => [...new Set((runs ?? []).map((r) => r.node))].filter((n): n is string => !!n).sort(), [runs]);
+  const tasks = useMemo(() => [...ix.tasks.values()], [ix]);
+  const shown = useMemo(() => {
+    const words = norm(q).split(/\s+/).filter(Boolean);
+    return (runs ?? []).filter((r) => {
+      if (only.length && !only.includes(stateAt(r) as Durum)) return false;
+      if (node && r.node !== node) return false;
+      const t = ix.tasks.get(r.taskId);
+      if (!matchPerson(t, person)) return false;
+      return !words.length || words.every((w) => norm(`${t?.name ?? r.taskId} ${t?.app?.name ?? ''}`).includes(w));
+    });
+  }, [runs, only, q, node, person, ix, at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggle = (s: Durum) => setOnly((o) => (o.includes(s) ? o.filter((x) => x !== s) : [...o, s]));
   return (
     <div className="runs-panel">
       <div className="runs-tools">
+        {onScope && (
+          <div className="seg small">
+            <button className={all ? '' : 'on'} onClick={() => onScope(false)}>
+              Görünüm
+            </button>
+            <button className={all ? 'on' : ''} onClick={() => onScope(true)}>
+              Tüm ortam
+            </button>
+          </div>
+        )}
         <select value={rangeH} onChange={(e) => setRangeH(Number(e.target.value))}>
           {RANGES.map((r) => (
             <option key={r.h} value={r.h}>
@@ -15176,24 +15604,40 @@ export function RunsPanel({ ix, ortam, taskIds, at, version, onSelect, rangeH, s
             </option>
           ))}
         </select>
-        {(['', 'running', 'fail'] as const).map((s) => (
-          <button key={s} className={`chip ${only === s ? 'on' : ''}`} onClick={() => setOnly(s)}>
-            {s ? STATE_LABEL[s] : 'Tümü'}
+        {(['running', 'fail', 'success'] as const).map((s) => (
+          <button key={s} className={`chip ${only.includes(s) ? 'on' : ''}`} onClick={() => toggle(s)} title="Birden çoğu birlikte seçilebilir">
+            {STATE_LABEL[s]}
           </button>
         ))}
+        <input type="search" placeholder="Task ya da app ara…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select value={node} onChange={(e) => setNode(e.target.value)}>
+          <option value="">Tüm node'lar</option>
+          {nodes.map((n) => (
+            <option key={n}>{n}</option>
+          ))}
+        </select>
+        <PersonSelect tasks={tasks} value={person} onChange={setPerson} />
         <span className="muted small">
-          {shown.length} çalışma · görünümdeki {taskIds.length} task
+          {shown.length} çalışma · {all ? 'tüm ortam' : `görünümdeki ${taskIds.length} task`}
+          {runs && total > runs.length && ` · en yeni ${runs.length} / ${total} kayıt, aralığı daraltın`}
         </span>
       </div>
       {err ? (
         <p className="red pad">{err}</p>
       ) : (
-        <div className="runs-scroll">
+        <div
+          className="runs-scroll"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            if (limit < shown.length && el.scrollTop + el.clientHeight > el.scrollHeight - 300) setLimit((l) => l + PAGE);
+          }}
+        >
           <table className="runs wide">
             <thead>
               <tr>
                 <th>Task</th>
                 <th>App</th>
+                <th>Node</th>
                 <th>Başlangıç</th>
                 <th>Bitiş</th>
                 <th>Süre</th>
@@ -15201,7 +15645,7 @@ export function RunsPanel({ ix, ortam, taskIds, at, version, onSelect, rangeH, s
               </tr>
             </thead>
             <tbody>
-              {shown.map((r) => {
+              {shown.slice(0, limit).map((r) => {
                 const t = ix.tasks.get(r.taskId);
                 const end = r.stop && Date.parse(r.stop) <= at ? r.stop : undefined;
                 const running = !end;
@@ -15210,6 +15654,7 @@ export function RunsPanel({ ix, ortam, taskIds, at, version, onSelect, rangeH, s
                   <tr key={r.id} onClick={() => onSelect(r.taskId)}>
                     <td>{t?.name ?? r.taskId}</td>
                     <td className="muted">{t?.app?.name ?? ''}</td>
+                    <td className="muted">{r.node ?? '-'}</td>
                     <td>{fmtShort(r.start, at)}</td>
                     <td>{end ? fmtShort(end, at) : '…'}</td>
                     <td>{running ? formatDuration(at - Date.parse(r.start!)) : formatDuration(r.durationMs)}</td>
@@ -15221,7 +15666,7 @@ export function RunsPanel({ ix, ortam, taskIds, at, version, onSelect, rangeH, s
               })}
               {runs && !shown.length && (
                 <tr>
-                  <td colSpan={6} className="muted">
+                  <td colSpan={7} className="muted">
                     Bu aralıkta çalışma yok
                   </td>
                 </tr>
@@ -15239,6 +15684,7 @@ export function RunsPanel({ ix, ortam, taskIds, at, version, onSelect, rangeH, s
 <<<<<<<<<< BUNDLE FILE: web/src/components/Sidebar.tsx >>>>>>>>>>
 import { useEffect, useMemo, useState } from 'react';
 import { filterTasks, groupWarnings, norm, type GraphIndex, type TaskFilter } from '../core/traverse';
+import { PersonSelect } from './PersonSelect';
 import type { Chain, FlowGraph, GraphWarning, MashupNode, TaskStatusAt } from '../core/types';
 
 type Tab = 'tasks' | 'chains' | 'mashups' | 'warnings';
@@ -15290,7 +15736,9 @@ export function Sidebar({ graph, warnings, ix, focus, filter, setFilter, statuse
   const [mq, setMq] = useState('');
   const [sf, setSf] = useState<StateFilter>('');
   const any = (ids: string[], f: StateFilter) => ids.some((id) => matchState(statuses[id], f));
-  const base = useMemo(() => filterTasks(graph.tasks, filter), [graph, filter]);
+  const nodeOf = (id: string) => (statuses[id]?.running ?? statuses[id]?.last)?.node;
+  const nodes = useMemo(() => [...new Set(Object.keys(statuses).map(nodeOf))].filter((n): n is string => !!n).sort(), [statuses]); // eslint-disable-line react-hooks/exhaustive-deps
+  const base = useMemo(() => filterTasks(graph.tasks, filter).filter((t) => !filter.node || nodeOf(t.id) === filter.node), [graph, filter, filter.node ? statuses : null]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = useMemo(() => (sf ? base.filter((t) => matchState(statuses[t.id], sf)) : base), [base, sf, statuses]);
   const chains = useMemo(() => (sf ? graph.chains.filter((c) => any(c.taskIds, sf)) : graph.chains), [graph, sf, statuses]); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = useMemo(() => groupWarnings(warnings), [warnings]);
@@ -15375,6 +15823,15 @@ export function Sidebar({ graph, warnings, ix, focus, filter, setFilter, statuse
                   <option key={s}>{s}</option>
                 ))}
               </select>
+            </div>
+            <div className="row">
+              <select value={filter.node ?? ''} onChange={(e) => setFilter({ ...filter, node: e.target.value })} title="Seçilen ana göre son çalışmanın node'u">
+                <option value="">Tüm node'lar</option>
+                {nodes.map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+              <PersonSelect tasks={graph.tasks} value={filter.person ?? ''} onChange={(person) => setFilter({ ...filter, person })} />
             </div>
             <div className="row">
               <select value={filter.type ?? ''} onChange={(e) => setFilter({ ...filter, type: e.target.value as TaskFilter['type'] })}>
@@ -15776,6 +16233,36 @@ export interface TaskFilter {
   tag: string;
   showDisabled: boolean;
   type?: '' | 'reload' | 'external';
+  /** seçilen andaki son (ya da süren) çalışmanın node'u; durumlara bağlı olduğu için ayrı süzülür */
+  node?: string;
+  /** kişi süzgeci: bkz. matchPerson */
+  person?: string;
+}
+
+/** Kişi süzgeci değeri: 'y:' yaratan, 'd:' son değiştiren, 's:' app sahibi + kullanıcı */
+export function matchPerson(t: TaskNode | undefined, person?: string): boolean {
+  if (!person) return true;
+  const user = person.slice(2);
+  if (person.startsWith('y:')) return t?.createdBy === user;
+  if (person.startsWith('d:')) return t?.modifiedBy === user;
+  return t?.app?.owner === user;
+}
+
+export function people(tasks: Iterable<TaskNode>): { label: string; key: string; users: string[] }[] {
+  const c = new Set<string>();
+  const m = new Set<string>();
+  const o = new Set<string>();
+  for (const t of tasks) {
+    if (t.createdBy) c.add(t.createdBy);
+    if (t.modifiedBy) m.add(t.modifiedBy);
+    if (t.app?.owner) o.add(t.app.owner);
+  }
+  const sorted = (s: Set<string>) => [...s].sort((a, b) => a.localeCompare(b, 'tr'));
+  return [
+    { label: "Task'ı yaratan", key: 'y:', users: sorted(c) },
+    { label: "Task'ı son değiştiren", key: 'd:', users: sorted(m) },
+    { label: 'App sahibi', key: 's:', users: sorted(o) },
+  ].filter((g) => g.users.length);
 }
 
 export function filterTasks(tasks: TaskNode[], f: TaskFilter): TaskNode[] {
@@ -15785,6 +16272,7 @@ export function filterTasks(tasks: TaskNode[], f: TaskFilter): TaskNode[] {
     if (f.stream && t.app?.stream !== f.stream) return false;
     if (f.tag && !t.tags.includes(f.tag)) return false;
     if (f.type && t.type !== f.type) return false;
+    if (!matchPerson(t, f.person)) return false;
     if (!words.length) return true;
     const hay = norm(`${t.name} ${t.app?.name ?? ''} ${t.app?.id ?? ''} ${t.id} ${t.path ?? ''}`);
     return words.every((w) => hay.includes(w));
@@ -15815,6 +16303,8 @@ export function fmtTime(iso?: string, withDate = true): string {
     ? d.toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
     : d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
+
+export const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('tr-TR') : '');
 
 /** Kısa zaman: bugünse saat, değilse gün.ay saat */
 export function fmtShort(iso: string | undefined, ref: number): string {
@@ -16097,7 +16587,7 @@ table.runs tr.future td { color: #9aa5b1; }
 table.runs.wide tbody tr { cursor: pointer; }
 table.runs.wide tbody tr:hover { background: #f3f7fc; }
 .runs-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.runs-tools { display: flex; gap: 6px; align-items: center; padding: 5px 10px; border-bottom: 1px solid #eef1f5; }
+.runs-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px 10px; border-bottom: 1px solid #eef1f5; }
 .runs-scroll { flex: 1; overflow: auto; }
 
 .wgroups { padding: 4px 0; }
@@ -16123,7 +16613,7 @@ table.runs.wide tbody tr:hover { background: #f3f7fc; }
 .qn-flow { color: #52606d; }
 .flow-box { border: 1px solid #dde3ea; background: #f7f9fb; border-radius: 6px; padding: 6px 9px; margin-bottom: 10px; }
 .flow-box.long { border-color: #f0b27a; background: #fff3e6; }
-.flow-toggle { margin-left: 8px; color: #2f6db5; font-weight: 600; }
+.flow-box button.link.flow-toggle { margin-left: 8px; color: #2f6db5; font-weight: 600; }
 .flow-box { overflow-x: auto; }
 .flow-steps { margin-top: 6px; background: #fff; width: 100%; font-size: 11.5px; }
 .flow-steps td, .flow-steps th { white-space: nowrap; padding: 2px 5px; }
@@ -16153,6 +16643,11 @@ table.runs.wide tbody tr:hover { background: #f3f7fc; }
   position: fixed !important; inset: 0 !important; z-index: 60; width: auto !important; height: auto !important; background: #fff; display: flex; flex-direction: column;
 }
 .list > li { content-visibility: auto; contain-intrinsic-size: auto 62px; }
+
+.all-runs { position: absolute; inset: 0; display: flex; background: #fff; }
+.runs-tools select { max-width: 180px; }
+.seg.small button { padding: 2px 8px; font-size: 12px; }
+.flow-steps tr.ve-row td { background: #f7f2fd; vertical-align: top; }
 
 <<<<<<<<<< BUNDLE END: web/src/styles.css >>>>>>>>>>
 
@@ -16341,6 +16836,8 @@ describe('layeredLayout', () => {
 
 <<<<<<<<<< BUNDLE FILE: web/test/sidebar.test.ts >>>>>>>>>>
 import { describe, expect, it } from 'vitest';
+import { filterTasks, matchPerson, people } from '../src/core/traverse';
+import type { TaskNode } from '../src/core/types';
 import { matchState } from '../src/components/Sidebar';
 
 describe('durum süzgeci', () => {
@@ -16354,6 +16851,22 @@ describe('durum süzgeci', () => {
     expect(matchState({ state: 'success', flow: flow(false) }, 'long')).toBe(false);
     expect(matchState(undefined, 'fail')).toBe(false);
     expect(matchState(undefined, '')).toBe(true);
+  });
+});
+
+describe('kişi süzgeci', () => {
+  const t = (id: string, createdBy?: string, modifiedBy?: string, owner?: string) => ({ id, name: id, type: 'reload', enabled: true, tags: [], createdBy, modifiedBy, app: { id, name: id, owner } }) as unknown as TaskNode;
+  const tasks = [t('1', 'S\\ali', 'S\\veli', 'S\\can'), t('2', undefined, 'S\\ali')];
+  it('yaratan, son değiştiren ve app sahibi ayrı süzülür', () => {
+    expect(people(tasks).map((g) => [g.key, g.users])).toEqual([
+      ['y:', ['S\\ali']],
+      ['d:', ['S\\ali', 'S\\veli']],
+      ['s:', ['S\\can']],
+    ]);
+    const f = (person: string) => filterTasks(tasks, { q: '', stream: '', tag: '', showDisabled: true, person }).map((x) => x.id);
+    expect(f('y:S\\ali')).toEqual(['1']);
+    expect(f('d:S\\ali')).toEqual(['2']);
+    expect(matchPerson(undefined, 's:S\\can')).toBe(false);
   });
 });
 
