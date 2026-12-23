@@ -7897,7 +7897,7 @@ tetiklediğini, zamanlamaları, kopuk/şüpheli zincirleri, zincirin sonundaki *
 retry/timeout, Zena etiketi, VE'ye bağlı app'ler, karmaşık yükleme bilgisi, gruplu uyarılar, sürüklenebilir kartlar,
 eğri oklar, boyutlanır/küçülür/tam ekran paneller.
 **Sürüm 1.2:** 24 saatlik zaman seçici; Script Designer'daki gibi panel düğmeleri ve tam ekran (tuval dahil);
-ayrıntıda QMC'ye giden task id bağlantısı; zincirin başı yeniden başlayınca sırası gelmemiş task'lar beyaz ("sırada");
+ zincirin başı yeniden başlayınca sırası gelmemiş task'lar beyaz ("sırada");
 Hatalı / Çalışıyor / Çok uzun süzgeçleri (task, zincir, mashup); toplam akış süresinin açılır adım listesi;
 çalışma geçmişi günlük dosyalarda (365 gün, bellekte yalnız son 35 gün); sıkıştırılmış ve önbellekli API yanıtları.
 Kurulum ve güncelleme: [Kurulum ve güncelleme](#kurulum-ve-güncelleme-çalışma-geçmişini-kaybetmeden).
@@ -7959,9 +7959,6 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
 - `runsPollSeconds`: çalışma sonuçlarının (`/qrs/executionresult/full`) okunma aralığı (varsayılan 300 sn = 5 dk). Bir task bu aralıkta 4'ten çok çalışırsa aradaki çalışmalar geçmişe girmez.
   QRS her task için yalnız son ~4 çalışmayı tuttuğu için uygulama sonuçları kendisi biriktirir (bkz. *Çalışma geçmişi*).
   Geçmiş zaman sorgusu bu birikime dayanır; uygulamanın çalışmaya başlamasından önceki anlar "bilinmiyor" görünür.
-- `qmcUrl`: QMC adresi (boşsa QRS adresinin sunucusundan `https://<sunucu>/qmc` türetilir). `qmcTaskUrl`: ayrıntıdaki
-  task id bağlantısının kalıbı, varsayılan `{qmc}/reloadtask/edit/{id}`. QMC'de bir task'ı açıp adres çubuğundaki
-  biçim farklıysa bu kalıbı ona göre değiştirin.
 - `zenaTags`: Zena'nın tetiklediği task'lara QMC'de verilen tag adları (varsayılan `Zena`, büyük/küçük harf duyarsız).
   Bu tag'li task'lar "Zena" rozeti alır ve "Tetikleyicisi yok" bilgisinden çıkar.
 - `complexDepth`: bu kadar katmandan derin zincirler "karmaşık yükleme" bilgisi alır (varsayılan 4).
@@ -8066,7 +8063,7 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   "Çok uzun": son başarılı akışı `flowLimitMinutes`'ı geçenler.
 - **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, sahip, son reload, yeniden deneme, zaman aşımı,
   tag/özel özellikler, zamanlama (+ ham QRS alanları), tetikleyenler, tetikledikleri, beslediği mashup app'leri ve
-  son 35 günün çalışmaları (daha eskisi düğmeyle). **Task id** bağlantıdır: QMC'de task sayfasını yeni sekmede açar.
+  son 35 günün çalışmaları (daha eskisi düğmeyle).
 - **Alt panel (Çalışmalar):** görünümdeki task'ların seçilen andan önceki 2 sa / 12 sa / 24 sa / 7 gün içindeki
   çalışmaları, çalışıyor/hatalı süzgeci; satıra tıklayınca task seçilir.
 - **Paneller** Script Designer'daki gibi: kenarlarından sürükleyerek boyutlanır; sağ üst köşedeki **«** / **»** ile
@@ -8179,7 +8176,6 @@ Uygulama `CONFIG_FILE` ile bu dosyayı okur (mutlak yol olabilir): `set CONFIG_F
 
 ## Doğrulanması gerekenler (gerçek QRS'te)
 
-- QMC task sayfası adresi (`qmcTaskUrl`, varsayılan `{qmc}/reloadtask/edit/{id}`).
 - Zamanlama özeti `incrementOption` değerlerini 0 bir kez, 1 saatlik, 2 günlük, 3 haftalık, 4 aylık, 5 özel kabul eder.
 - `ruleState` 1 başarılı, 2 başarısız olarak yorumlanır.
 - `executionresult` durum kodları: 1 tetiklendi, 2 başladı, 3 kuyrukta, 10 yeniden deneniyor (hepsi çalışıyor sayılır), 7 başarılı, 8/11 hata, 6 iptal (hata),
@@ -8237,15 +8233,13 @@ QMC > Certificates > Export (Platform-independent PEM, şifresiz) ile alınan `r
     ],
     "complexDepth": 4,
     "flowLimitMinutes": 120,
-    "qmcUrl": "",
-    "qmcTaskUrl": "{qmc}/reloadtask/edit/{id}",
     "mashup": {
       "configUrl": "",
       "variable": "APP_ID_CONFIG",
       "timeoutMs": 15000,
       "rejectUnauthorized": false
     },
-    "_aciklama": "Her ortama uygulanan varsayılanlar. cacheMinutes: task/tetikleyici önbelleği (dk). runsPollSeconds: çalışma sonuçlarını okuma aralığı (sn, varsayılan 300 = 5 dk; QRS task başına yalnız son ~4 çalışmayı tuttuğu için bir task 5 dk içinde 4'ten çok çalışırsa aradakiler kaçar). zenaTags: QMC'de Zena'dan tetiklenen task'lara verilen tag adları. complexDepth: bu katmandan derin zincirler 'karmaşık yükleme' bilgisi alır. flowLimitMinutes: genel akış süresi limiti (dk); seçilen andan önceki son başarılı akışta zincirin ilk task'ının başlangıcından app'in yüklemesinin bitişine kadar geçen süre bunu aşarsa 'çok uzun yükleme' işaretlenir (0 = kapalı). qmcUrl: QMC adresi (boşsa QRS adresinin sunucusundan https://<sunucu>/qmc türetilir); qmcTaskUrl: ayrıntıdaki task id bağlantısı ({qmc}, {id}); QMC'de bir task'ı açıp adres çubuğundaki biçimle uyuşmuyorsa düzeltin. mashup.configUrl: IIS'teki APP_ID_CONFIG dosyasının adresi (kimlik doğrulamasız) ya da yerel yol."
+    "_aciklama": "Her ortama uygulanan varsayılanlar. cacheMinutes: task/tetikleyici önbelleği (dk). runsPollSeconds: çalışma sonuçlarını okuma aralığı (sn, varsayılan 300 = 5 dk; QRS task başına yalnız son ~4 çalışmayı tuttuğu için bir task 5 dk içinde 4'ten çok çalışırsa aradakiler kaçar). zenaTags: QMC'de Zena'dan tetiklenen task'lara verilen tag adları. complexDepth: bu katmandan derin zincirler 'karmaşık yükleme' bilgisi alır. flowLimitMinutes: genel akış süresi limiti (dk); seçilen andan önceki son başarılı akışta zincirin ilk task'ının başlangıcından app'in yüklemesinin bitişine kadar geçen süre bunu aşarsa 'çok uzun yükleme' işaretlenir (0 = kapalı). mashup.configUrl: IIS'teki APP_ID_CONFIG dosyasının adresi (kimlik doğrulamasız) ya da yerel yol."
   },
   "ortamlar": [
     {
@@ -8310,7 +8304,7 @@ QMC > Certificates > Export (Platform-independent PEM, şifresiz) ile alınan `r
   "_aciklama": "Örnek veriyle deneme: npm run start:demo (CONFIG_FILE=config/demo.json). İki ortam, örnek mashup config ve örnek kullanıcılar (serhan/deneme: hepsi; ekipa/deneme: yalnız Prod'da ETL + Operasyon stream'leri).",
   "qrs": { "mode": "mock" },
   "ortamlar": [
-    { "id": "prod", "ad": "Prod", "flowLimitMinutes": 25, "qmcUrl": "https://qlik-sunucu/qmc", "mashup": { "configUrl": "./fixtures/demo-mashup-config.js" } },
+    { "id": "prod", "ad": "Prod", "flowLimitMinutes": 25, "mashup": { "configUrl": "./fixtures/demo-mashup-config.js" } },
     { "id": "test", "ad": "Test", "cacheMinutes": 5, "qrs": { "mockFail": { "today": [], "yesterday": ["02_TRN_Olay"] } }, "mashup": { "configUrl": "./fixtures/demo-mashup-config.js" } }
   ],
   "auth": { "mode": "mock" }
@@ -10345,7 +10339,7 @@ export class GraphController {
       ortamlar: this.ortam
         .list()
         .filter((o) => canSeeOrtam(w.access, o))
-        .map((o) => ({ id: o.id, ad: o.ad, cacheMinutes: o.cacheMinutes, runsPollSeconds: o.runsPollSeconds, qmcTaskUrl: o.qmcUrl ? o.qmcTaskUrl.replace('{qmc}', o.qmcUrl) : '' })),
+        .map((o) => ({ id: o.id, ad: o.ad, cacheMinutes: o.cacheMinutes, runsPollSeconds: o.runsPollSeconds })),
       tumu: w.access.all,
     };
   }
@@ -10937,10 +10931,6 @@ export interface OrtamConfig {
   complexDepth: number;
   /** genel akış süresi limiti (dk): son başarılı akışta zincir başından app'in bitişine kadar geçen süre bunu aşarsa 'çok uzun yükleme'. 0 = kapalı */
   flowLimitMinutes: number;
-  /** QMC adresi (https://sunucu/qmc). Boşsa QRS adresinin sunucusundan türetilir. */
-  qmcUrl: string;
-  /** Ayrıntıdaki task id bağlantısı: {qmc} ve {id} yer tutucuları */
-  qmcTaskUrl: string;
 }
 
 export interface LdapConfig {
@@ -11046,22 +11036,10 @@ export function loadConfig(overrides: unknown = {}): AppConfig {
       zenaTags: (merged.zenaTags ?? ['Zena']).map(String),
       complexDepth: Number(merged.complexDepth ?? 4),
       flowLimitMinutes: Number(merged.flowLimitMinutes ?? 0),
-      qmcUrl: String(merged.qmcUrl || qmcFrom(qrs.url)).replace(/\/+$/, ''),
-      qmcTaskUrl: String(merged.qmcTaskUrl || '{qmc}/reloadtask/edit/{id}'),
     };
   });
   cfg.runs = { keepDays: Number(cfg.runs?.keepDays ?? 35), hotDays: Number(cfg.runs?.hotDays ?? 35) };
   return cfg;
-}
-
-/** https://qlik:4242 → https://qlik/qmc */
-function qmcFrom(qrsUrl: string): string {
-  try {
-    const u = new URL(qrsUrl);
-    return `https://${u.hostname}/qmc`;
-  } catch {
-    return '';
-  }
 }
 
 <<<<<<<<<< BUNDLE END: server/src/config.ts >>>>>>>>>>
@@ -13827,8 +13805,6 @@ export interface OrtamInfo {
   ad: string;
   cacheMinutes: number;
   runsPollSeconds: number;
-  /** QMC task sayfası adres kalıbı ({id}); boşsa bağlantı yok */
-  qmcTaskUrl?: string;
 }
 export interface Me {
   auth: 'none' | 'ldap' | 'mock';
@@ -14291,7 +14267,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                 <PanelBtns side="right" tam={tam === 'right'} onCollapse={() => toggle('right')} onTam={() => maximize('right')} />
                 <div className="ptitle">Ayrıntı</div>
                 {selected ? (
-                  <Details ix={ix} id={selected} ortam={ortam} status={statuses[selected]} at={at} runsVersion={status?.runsUpdatedAt} qmcTaskUrl={oc.qmcTaskUrl} onFocus={focusTask} />
+                  <Details ix={ix} id={selected} ortam={ortam} status={statuses[selected]} at={at} runsVersion={status?.runsUpdatedAt} onFocus={focusTask} />
                 ) : (
                   <p className="muted pad">Tuvalde bir kart seçin.</p>
                 )}
@@ -14340,8 +14316,6 @@ interface Props {
   at: number;
   /** çalışmalar yenilendiğinde değişir */
   runsVersion?: string;
-  /** QMC task sayfası kalıbı ({id}) */
-  qmcTaskUrl?: string;
   onFocus: (id: string) => void;
 }
 
@@ -14465,7 +14439,7 @@ function FlowBox({ flow, at, name, onFocus }: { flow: NonNullable<TaskStatusAt['
 
 const STATE = { success: 'başarılı olunca', fail: 'hata verince', unknown: 'bilinmeyen koşul' };
 
-export function Details({ ix, id, ortam, status, at, runsVersion, qmcTaskUrl, onFocus }: Props) {
+export function Details({ ix, id, ortam, status, at, runsVersion, onFocus }: Props) {
   const t = ix.tasks.get(id);
   const j = ix.joins.get(id);
   const m = ix.mashups.get(id);
@@ -14562,15 +14536,7 @@ export function Details({ ix, id, ortam, status, at, runsVersion, qmcTaskUrl, on
               </>
             )}
             <dt>Task id</dt>
-            <dd className="mono">
-              {qmcTaskUrl ? (
-                <a href={qmcTaskUrl.replace('{id}', t.id)} target="_blank" rel="noreferrer" title="QMC'de task sayfasını aç">
-                  {t.id} ↗
-                </a>
-              ) : (
-                t.id
-              )}
-            </dd>
+            <dd className="mono">{t.id}</dd>
             {t.tags.length > 0 && (
               <>
                 <dt>Tag</dt>
@@ -16053,9 +16019,9 @@ button.link:hover { background: none; color: #fff; }
 .timesel { display: flex; align-items: center; }
 .timesel button { border-radius: 6px 0 0 6px; padding: 3px 10px; background: #2c4a73; color: #dbe6f5; border-color: #3c5a82; }
 .timesel button.on { background: #f6c453; color: #3d2c00; border-color: #f6c453; }
-.tp { display: inline-flex; align-items: center; gap: 2px; border: 1px solid #3c5a82; border-left: none; border-radius: 0 6px 6px 0; padding: 1px 6px 1px 4px; background: #2c4a73; color: #dbe6f5; color-scheme: dark; }
+.tp { display: inline-flex; align-items: center; gap: 2px; border: 1px solid #3c5a82; border-left: none; border-radius: 0 6px 6px 0; padding: 1px 6px 1px 4px; background: #fff; color: #1f2933; color-scheme: light; }
 .tp input, .tp select { padding: 1px 3px; font-size: 12px; background: transparent; color: inherit; border: none; font-variant-numeric: tabular-nums; }
-.tp select option { color: #1f2933; }
+.tp select option { background: #fff; color: #1f2933; }
 .tp b { font-weight: 600; }
 .tp.on { background: #f6c453; color: #3d2c00; border-color: #f6c453; color-scheme: light; }
 .banner.info { background: #eef4fb; border-color: #c6d7ec; color: #33475b; }
