@@ -1,7 +1,7 @@
 # qlik-task-akis bundle
 #
 # Geri açmak için: node unbundle.js qlik-task-akis.bundle.txt [hedef-klasör]
-# 62 dosya
+# 65 dosya
 
 <<<<<<<<<< BUNDLE FILE: .gitignore >>>>>>>>>>
 node_modules
@@ -7960,8 +7960,10 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
   QRS her task için yalnız son ~4 çalışmayı tuttuğu için uygulama sonuçları kendisi biriktirir (bkz. *Çalışma geçmişi*).
   Geçmiş zaman sorgusu bu birikime dayanır; uygulamanın çalışmaya başlamasından önceki anlar "bilinmiyor" görünür.
 - `qmcUrl`: QMC adresi (boşsa QRS adresinin sunucusundan `https://<sunucu>/qmc` türetilir). `qmcTaskUrl`: ayrıntıdaki
-  task id bağlantısının kalıbı, varsayılan `{qmc}/reloadtask/edit/{id}`. QMC'de bir task'ı açıp adres çubuğundaki
-  biçim farklıysa bu kalıbı ona göre değiştirin.
+  task id bağlantısının kalıbı, varsayılan `{qmc}/reloadtask/edit/{id}`. `{...}` içine QRS'in
+  `/qrs/reloadtask/full` kaydındaki herhangi bir alan yazılabilir (ör. `{operational.id}`). Doğru değeri bulmak için
+  QMC'de bir task'ı açıp adresi betiğe verin: `node qmc-id-bul.js "<adres>"` (server klasöründe; yalnız okur).
+  Harici program task'larında bağlantı yoktur.
 - `zenaTags`: Zena'nın tetiklediği task'lara QMC'de verilen tag adları (varsayılan `Zena`, büyük/küçük harf duyarsız).
   Bu tag'li task'lar "Zena" rozeti alır ve "Tetikleyicisi yok" bilgisinden çıkar.
 - `complexDepth`: bu kadar katmandan derin zincirler "karmaşık yükleme" bilgisi alır (varsayılan 4).
@@ -8245,7 +8247,7 @@ QMC > Certificates > Export (Platform-independent PEM, şifresiz) ile alınan `r
       "timeoutMs": 15000,
       "rejectUnauthorized": false
     },
-    "_aciklama": "Her ortama uygulanan varsayılanlar. cacheMinutes: task/tetikleyici önbelleği (dk). runsPollSeconds: çalışma sonuçlarını okuma aralığı (sn, varsayılan 300 = 5 dk; QRS task başına yalnız son ~4 çalışmayı tuttuğu için bir task 5 dk içinde 4'ten çok çalışırsa aradakiler kaçar). zenaTags: QMC'de Zena'dan tetiklenen task'lara verilen tag adları. complexDepth: bu katmandan derin zincirler 'karmaşık yükleme' bilgisi alır. flowLimitMinutes: genel akış süresi limiti (dk); seçilen andan önceki son başarılı akışta zincirin ilk task'ının başlangıcından app'in yüklemesinin bitişine kadar geçen süre bunu aşarsa 'çok uzun yükleme' işaretlenir (0 = kapalı). qmcUrl: QMC adresi (boşsa QRS adresinin sunucusundan https://<sunucu>/qmc türetilir); qmcTaskUrl: ayrıntıdaki task id bağlantısı ({qmc}, {id}); QMC'de bir task'ı açıp adres çubuğundaki biçimle uyuşmuyorsa düzeltin. mashup.configUrl: IIS'teki APP_ID_CONFIG dosyasının adresi (kimlik doğrulamasız) ya da yerel yol."
+    "_aciklama": "Her ortama uygulanan varsayılanlar. cacheMinutes: task/tetikleyici önbelleği (dk). runsPollSeconds: çalışma sonuçlarını okuma aralığı (sn, varsayılan 300 = 5 dk; QRS task başına yalnız son ~4 çalışmayı tuttuğu için bir task 5 dk içinde 4'ten çok çalışırsa aradakiler kaçar). zenaTags: QMC'de Zena'dan tetiklenen task'lara verilen tag adları. complexDepth: bu katmandan derin zincirler 'karmaşık yükleme' bilgisi alır. flowLimitMinutes: genel akış süresi limiti (dk); seçilen andan önceki son başarılı akışta zincirin ilk task'ının başlangıcından app'in yüklemesinin bitişine kadar geçen süre bunu aşarsa 'çok uzun yükleme' işaretlenir (0 = kapalı). qmcUrl: QMC adresi (boşsa QRS adresinin sunucusundan https://<sunucu>/qmc türetilir); qmcTaskUrl: ayrıntıdaki task id bağlantısı ({qmc}, {id} ya da reloadtask kaydındaki başka bir alan, ör. {operational.id}); doğru değeri qmc-id-bul.js bulur. mashup.configUrl: IIS'teki APP_ID_CONFIG dosyasının adresi (kimlik doğrulamasız) ya da yerel yol."
   },
   "ortamlar": [
     {
@@ -10282,6 +10284,73 @@ function askHidden(q) {
 
 <<<<<<<<<< BUNDLE END: server/package.json >>>>>>>>>>
 
+<<<<<<<<<< BUNDLE FILE: server/qmc-id-bul.js >>>>>>>>>>
+/*
+ * QMC'nin task sayfasında kullandığı kimliğin QRS'te hangi alanda olduğunu bulur (qlik-task-akis).
+ * Uygulamanın kendi ayarlarını ve sertifikasını kullanır; yalnız okur, hiçbir şeyi değiştirmez.
+ *
+ * Kullanım (server klasöründe, "npm run build" sonrası; CONFIG_FILE kullanıyorsanız önce onu set edin):
+ *   node qmc-id-bul.js "<QMC'de task açıkken adres çubuğundaki adres>" [ortam]
+ */
+const { loadConfig } = require('./dist/config');
+const { makeSource } = require('./dist/qrs/qrs-source');
+
+const GUID = /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi;
+const UCLAR = ['reloadtask', 'task', 'schemaevent', 'compositeevent', 'executionresult', 'executionsession'];
+
+/** kayıttaki tüm metin alanlarında kimliği arar, alan yollarını döndürür */
+function ara(v, id, yol = '') {
+  if (typeof v === 'string') return v.toLowerCase() === id ? [yol] : [];
+  if (!v || typeof v !== 'object') return [];
+  return Object.entries(v).flatMap(([k, x]) => ara(x, id, yol ? `${yol}.${k}` : k));
+}
+
+(async () => {
+  const adres = process.argv[2] || '';
+  const idler = [...new Set((adres.match(GUID) || []).map((x) => x.toLowerCase()))];
+  if (!idler.length) return console.log('Kullanım: node qmc-id-bul.js "<QMC adresi>" [ortam]\nAdreste kimlik (GUID) bulunamadı.');
+  const cfg = loadConfig();
+  const o = process.argv[3] ? cfg.ortamlar.find((x) => x.id === process.argv[3]) : cfg.ortamlar[0];
+  if (!o) return console.log(`Ortam bulunamadı. Olanlar: ${cfg.ortamlar.map((x) => x.id).join(', ')}`);
+  console.log(`Ortam: ${o.id}  QRS: ${o.qrs.url}`);
+  const src = makeSource(o.qrs);
+  let kalip = adres;
+  let tam = true;
+  for (const id of idler) {
+    console.log(`\nKimlik: ${id}`);
+    let alan;
+    for (const uc of UCLAR) {
+      let r;
+      try {
+        r = await src.get(`/qrs/${uc}/full`);
+      } catch (e) {
+        console.log(`  /qrs/${uc}/full okunamadı: ${e.message}`);
+        continue;
+      }
+      if (r.status !== 200) {
+        console.log(`  /qrs/${uc}/full: HTTP ${r.status}`);
+        continue;
+      }
+      const sayac = new Map();
+      for (const k of JSON.parse(r.text)) for (const yol of ara(k, id)) if (!sayac.has(yol)) sayac.set(yol, k);
+      for (const [yol, k] of sayac) {
+        console.log(`  BULUNDU  /qrs/${uc}/full  alan: ${yol}  kayıt: ${k.name || k.id}  (kayıt id: ${k.id})`);
+        if (uc === 'reloadtask' && !alan) alan = yol;
+      }
+    }
+    if (alan) kalip = kalip.replace(new RegExp(id, 'gi'), `{${alan}}`);
+    else {
+      tam = false;
+      console.log('  reloadtask kaydında yok.');
+    }
+  }
+  if (tam) console.log(`\nlocal.json'da ortama yazılacak değer:\n  "qmcTaskUrl": ${JSON.stringify(kalip)}`);
+  else console.log('\nBu çıktıyı ve adresi paylaşın; bağlantı buna göre düzeltilir.');
+  process.exit(0);
+})().catch((e) => (console.error(e.message), process.exit(1)));
+
+<<<<<<<<<< BUNDLE END: server/qmc-id-bul.js >>>>>>>>>>
+
 <<<<<<<<<< BUNDLE FILE: server/src/api/graph.controller.ts >>>>>>>>>>
 import { Body, Controller, Get, HttpException, HttpStatus, Inject, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
@@ -10345,7 +10414,7 @@ export class GraphController {
       ortamlar: this.ortam
         .list()
         .filter((o) => canSeeOrtam(w.access, o))
-        .map((o) => ({ id: o.id, ad: o.ad, cacheMinutes: o.cacheMinutes, runsPollSeconds: o.runsPollSeconds, qmcTaskUrl: o.qmcUrl ? o.qmcTaskUrl.replace('{qmc}', o.qmcUrl) : '' })),
+        .map((o) => ({ id: o.id, ad: o.ad, cacheMinutes: o.cacheMinutes, runsPollSeconds: o.runsPollSeconds })),
       tumu: w.access.all,
     };
   }
@@ -11532,6 +11601,8 @@ export interface TaskNode {
   sessionTimeoutMin?: number;
   /** QMC'de Zena etiketi taşıyor: dışarıdan (Zena) tetiklenir */
   zena: boolean;
+  /** QMC task sayfası (yalnız reload task; qmcTaskUrl kalıbından) */
+  qmcUrl?: string;
 }
 
 /** Birden çok önceki task'ı bekleyen (AND) olay tetikleyicisi için birleşme düğümü */
@@ -11992,6 +12063,7 @@ import type { AppIdEntry } from '../mashup/js-literal';
 import { loadMashupConfig } from '../mashup/mashup-source';
 import { makeSource, type SnapshotSource } from '../qrs/qrs-source';
 import { RunStore } from '../runs/run-store';
+import { qmcLink } from '../qrs/qmc-link';
 import { flowTiming, incomingGroups, rootsOf, type FlowMemo } from '../runs/flow';
 import { statusAt } from '../runs/status';
 
@@ -12109,6 +12181,8 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
       if (!st.source) throw new Error(st.sourceError ?? 'QRS kaynağı yok');
       const [snap, mashup] = await Promise.all([st.source.load(), this.loadMashup(st)]);
       const graph = buildGraph(snap, { zenaTags: st.cfg.zenaTags, complexDepth: st.cfg.complexDepth, mashup: mashup.entries });
+      const raw = new Map(snap.reloadTasks.map((t) => [t.id, t]));
+      for (const t of graph.tasks) t.qmcUrl = qmcLink(st.cfg.qmcTaskUrl, st.cfg.qmcUrl, raw.get(t.id));
       st.current = {
         ortam: st.cfg.id,
         graph,
@@ -12232,6 +12306,28 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
 }
 
 <<<<<<<<<< BUNDLE END: server/src/ortam/ortam.service.ts >>>>>>>>>>
+
+<<<<<<<<<< BUNDLE FILE: server/src/qrs/qmc-link.ts >>>>>>>>>>
+/**
+ * QMC task sayfası adresi. Kalıpta {qmc} QMC adresi, diğer yer tutucular QRS'in /qrs/reloadtask/full kaydındaki alanlardır:
+ * {id}, {operational.id}, ... Alan kayıtta yoksa yanlış sayfa açmamak için bağlantı üretilmez.
+ */
+export function qmcLink(template: string, qmc: string, raw: object | undefined): string | undefined {
+  if (!raw || !template || (template.includes('{qmc}') && !qmc)) return undefined;
+  let missing = false;
+  const url = template.replace(/\{([^{}]+)\}/g, (_, key: string) => {
+    if (key === 'qmc') return qmc;
+    const v = key.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), raw);
+    if (typeof v !== 'string' && typeof v !== 'number') {
+      missing = true;
+      return '';
+    }
+    return encodeURIComponent(String(v));
+  });
+  return missing ? undefined : url;
+}
+
+<<<<<<<<<< BUNDLE END: server/src/qrs/qmc-link.ts >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: server/src/qrs/qrs-source.ts >>>>>>>>>>
 import { Logger } from '@nestjs/common';
@@ -13208,6 +13304,24 @@ describe('buildGraph', () => {
 
 <<<<<<<<<< BUNDLE END: server/test/build-graph.spec.ts >>>>>>>>>>
 
+<<<<<<<<<< BUNDLE FILE: server/test/qmc-link.spec.ts >>>>>>>>>>
+import { qmcLink } from '../src/qrs/qmc-link';
+
+describe('QMC task bağlantısı', () => {
+  const raw = { id: 'T-1', operational: { id: 'O-1' } };
+  it('kalıptaki alanları QRS kaydından doldurur', () => {
+    expect(qmcLink('{qmc}/reloadtask/edit/{id}', 'https://q/qmc', raw)).toBe('https://q/qmc/reloadtask/edit/T-1');
+    expect(qmcLink('{qmc}/x/{operational.id}?t={id}', 'https://q/qmc', raw)).toBe('https://q/qmc/x/O-1?t=T-1');
+  });
+  it('alan, QMC adresi ya da reload kaydı yoksa bağlantı üretmez', () => {
+    expect(qmcLink('{qmc}/x/{yok.id}', 'https://q/qmc', raw)).toBeUndefined();
+    expect(qmcLink('{qmc}/x/{id}', '', raw)).toBeUndefined();
+    expect(qmcLink('{qmc}/x/{id}', 'https://q/qmc', undefined)).toBeUndefined();
+  });
+});
+
+<<<<<<<<<< BUNDLE END: server/test/qmc-link.spec.ts >>>>>>>>>>
+
 <<<<<<<<<< BUNDLE FILE: server/test/qrs-source.spec.ts >>>>>>>>>>
 import { QrsSource } from '../src/qrs/qrs-source';
 
@@ -13827,8 +13941,6 @@ export interface OrtamInfo {
   ad: string;
   cacheMinutes: number;
   runsPollSeconds: number;
-  /** QMC task sayfası adres kalıbı ({id}); boşsa bağlantı yok */
-  qmcTaskUrl?: string;
 }
 export interface Me {
   auth: 'none' | 'ldap' | 'mock';
@@ -14291,7 +14403,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                 <PanelBtns side="right" tam={tam === 'right'} onCollapse={() => toggle('right')} onTam={() => maximize('right')} />
                 <div className="ptitle">Ayrıntı</div>
                 {selected ? (
-                  <Details ix={ix} id={selected} ortam={ortam} status={statuses[selected]} at={at} runsVersion={status?.runsUpdatedAt} qmcTaskUrl={oc.qmcTaskUrl} onFocus={focusTask} />
+                  <Details ix={ix} id={selected} ortam={ortam} status={statuses[selected]} at={at} runsVersion={status?.runsUpdatedAt} onFocus={focusTask} />
                 ) : (
                   <p className="muted pad">Tuvalde bir kart seçin.</p>
                 )}
@@ -14340,8 +14452,6 @@ interface Props {
   at: number;
   /** çalışmalar yenilendiğinde değişir */
   runsVersion?: string;
-  /** QMC task sayfası kalıbı ({id}) */
-  qmcTaskUrl?: string;
   onFocus: (id: string) => void;
 }
 
@@ -14465,7 +14575,7 @@ function FlowBox({ flow, at, name, onFocus }: { flow: NonNullable<TaskStatusAt['
 
 const STATE = { success: 'başarılı olunca', fail: 'hata verince', unknown: 'bilinmeyen koşul' };
 
-export function Details({ ix, id, ortam, status, at, runsVersion, qmcTaskUrl, onFocus }: Props) {
+export function Details({ ix, id, ortam, status, at, runsVersion, onFocus }: Props) {
   const t = ix.tasks.get(id);
   const j = ix.joins.get(id);
   const m = ix.mashups.get(id);
@@ -14563,8 +14673,8 @@ export function Details({ ix, id, ortam, status, at, runsVersion, qmcTaskUrl, on
             )}
             <dt>Task id</dt>
             <dd className="mono">
-              {qmcTaskUrl ? (
-                <a href={qmcTaskUrl.replace('{id}', t.id)} target="_blank" rel="noreferrer" title="QMC'de task sayfasını aç">
+              {t.qmcUrl ? (
+                <a href={t.qmcUrl} target="_blank" rel="noreferrer" title="QMC'de task sayfasını aç">
                   {t.id} ↗
                 </a>
               ) : (
@@ -16053,9 +16163,9 @@ button.link:hover { background: none; color: #fff; }
 .timesel { display: flex; align-items: center; }
 .timesel button { border-radius: 6px 0 0 6px; padding: 3px 10px; background: #2c4a73; color: #dbe6f5; border-color: #3c5a82; }
 .timesel button.on { background: #f6c453; color: #3d2c00; border-color: #f6c453; }
-.tp { display: inline-flex; align-items: center; gap: 2px; border: 1px solid #3c5a82; border-left: none; border-radius: 0 6px 6px 0; padding: 1px 6px 1px 4px; background: #2c4a73; color: #dbe6f5; color-scheme: dark; }
+.tp { display: inline-flex; align-items: center; gap: 2px; border: 1px solid #3c5a82; border-left: none; border-radius: 0 6px 6px 0; padding: 1px 6px 1px 4px; background: #fff; color: #1f2933; color-scheme: light; }
 .tp input, .tp select { padding: 1px 3px; font-size: 12px; background: transparent; color: inherit; border: none; font-variant-numeric: tabular-nums; }
-.tp select option { color: #1f2933; }
+.tp select option { background: #fff; color: #1f2933; }
 .tp b { font-weight: 600; }
 .tp.on { background: #f6c453; color: #3d2c00; border-color: #f6c453; color-scheme: light; }
 .banner.info { background: #eef4fb; border-color: #c6d7ec; color: #33475b; }

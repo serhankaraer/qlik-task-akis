@@ -73,8 +73,10 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
   QRS her task için yalnız son ~4 çalışmayı tuttuğu için uygulama sonuçları kendisi biriktirir (bkz. *Çalışma geçmişi*).
   Geçmiş zaman sorgusu bu birikime dayanır; uygulamanın çalışmaya başlamasından önceki anlar "bilinmiyor" görünür.
 - `qmcUrl`: QMC adresi (boşsa QRS adresinin sunucusundan `https://<sunucu>/qmc` türetilir). `qmcTaskUrl`: ayrıntıdaki
-  task id bağlantısının kalıbı, varsayılan `{qmc}/reloadtask/edit/{id}`. QMC'de bir task'ı açıp adres çubuğundaki
-  biçim farklıysa bu kalıbı ona göre değiştirin.
+  task id bağlantısının kalıbı, varsayılan `{qmc}/reloadtask/edit/{id}`. `{...}` içine QRS'in
+  `/qrs/reloadtask/full` kaydındaki herhangi bir alan yazılabilir (ör. `{operational.id}`). Doğru değeri bulmak için
+  QMC'de bir task'ı açıp adresi betiğe verin: `node qmc-id-bul.js "<adres>"` (server klasöründe; yalnız okur).
+  Harici program task'larında bağlantı yoktur.
 - `zenaTags`: Zena'nın tetiklediği task'lara QMC'de verilen tag adları (varsayılan `Zena`, büyük/küçük harf duyarsız).
   Bu tag'li task'lar "Zena" rozeti alır ve "Tetikleyicisi yok" bilgisinden çıkar.
 - `complexDepth`: bu kadar katmandan derin zincirler "karmaşık yükleme" bilgisi alır (varsayılan 4).
