@@ -8090,13 +8090,16 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   | Retry | Retry |
   | Tamamlanmadı | Skipped, Aborted, AbortInitiated, Aborting, Error, Reset |
 
-  Skipped: tetiklendi ama çalıştırılmadı (ör. task o sırada zaten çalışıyordu). Task çalışırken atlanan tetik, süren
-  çalışmanın sonucunu örtmez; yalnız Çalışma günlüğünde görünür.
+  Skipped: tetiklendi ama çalıştırılmadı. Bilinen nedenler: task pasif; app için reload kapalı ("App not enabled");
+  app'i o sırada başka bir task yüklüyor ("App already updating"); app'i çalıştırabilecek scheduler yok. Qlik'in yazdığı
+  neden kartın ipucunda, günlükte ve Ayrıntı'da gösterilir. Pasif task'ın Skipped olması uyarı üretmez. Task çalışırken
+  atlanan tetik, süren çalışmanın sonucunu örtmez; yalnız Çalışma günlüğünde görünür.
 - **Uyarılar** sekmesinde "Scheduler kuyruğunda bekleme" yanında iki tür daha vardır: "Retry ile yüklendi" (kaçıncı
   deneme, önceki denemelerde geçen süre) ve "Tamamlanmadı" (nedeniyle).
 - **Toplam** süre her yerde kuyruk ve önceki denemeler dahildir; **Yükleme** bunların dışındaki süredir. Toplam akış
   süresi de hata alan ilk denemenin başından sayılır.
-- **Kuyruk ayıklama:** `kuyruk-test.js` (repo kökünde), verilen task'ın QRS kayıtlarını durum geçişleriyle yazar.
+- **Kuyruk ayıklama:** `kuyruk-test.js` (repo kökünde), verilen task'ın QRS kayıtlarını durum geçişleriyle yazar;
+  özetinde Skipped kayıtlarını task'ın etkin/pasif olmasına ve Qlik'in yazdığı nedene göre sayar.
 - **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, app sahibi, son reload, son değiştiren, node, kuyruk, retry, yeniden deneme, zaman aşımı,
   tag/özel özellikler, zamanlama (+ ham QRS alanları), tetikleyenler, tetikledikleri, beslediği mashup app'leri ve
   son 35 günün çalışmaları (daha eskisi düğmeyle).
@@ -11806,6 +11809,8 @@ export interface RunRecord {
   retryMs?: number;
   /** ilk denemenin başı; okurken hesaplanır */
   firstStart?: string;
+  /** tamamlanmadıysa Qlik'in yazdığı neden (ör. "App already updating") */
+  reason?: string;
   /** şu an kuyrukta bekliyorsa beklemenin başlangıcı */
   queuedSince?: string;
 }
@@ -12514,7 +12519,7 @@ function simulate(raw: any, base: number, now: number, fail: Set<string>, tag: s
         duration: iptal ? son - start : 0,
         details: iptal
           ? [g(start, 'Changing task state to Triggered'), g(start + 1_000, 'Changing task state from Triggered to Started'), g(son - 5_000, 'Changing task state from Started to AbortInitiated'), g(son, 'Changing task state from AbortInitiated to Aborted')]
-          : [g(start, 'Changing task state to Triggered'), g(son, 'Changing task state from Triggered to Skipped')],
+          : [g(start, 'Changing task state to Triggered'), g(son, 'App already updating'), g(son, 'Changing task state from Triggered to Skipped')],
       });
       return;
     }
@@ -13073,7 +13078,7 @@ export const runBegin = (r: RunRecord) => Math.min(Date.parse(r.start!), r.trigg
  *   "Changing task state from Queued to Started"
  * Triggered ve Queued durumlarında geçen süre bekleme, gerisi yüklemedir.
  */
-const GECIS = /changing task[- ]state\s+(?:from\s+(\w+)\s+)?to\s+(\w+)/i;
+export const GECIS = /changing task(?:[- ]state)?\s+(?:from\s+(\w+)\s+)?to\s+(\w+)/i;
 const BEKLEME = new Set(['triggered', 'queued']);
 
 export interface QueueInfo {
@@ -13198,7 +13203,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { RunRecord, RunState } from '../graph/model';
 import type { QrsExecutionResult } from '../qrs/qrs-types';
-import { queueInfo } from './queue';
+import { GECIS, queueInfo } from './queue';
 
 /** QRS durum kodu → ekrandaki durum */
 export function runState(status: number): RunState {
@@ -13219,6 +13224,12 @@ function lastDetail(r: QrsExecutionResult): string | undefined {
   return Number.isFinite(t) ? new Date(t).toISOString() : undefined;
 }
 
+/** Qlik'in durum geçişleri dışında yazdığı açıklama: QMC'de task'ın bilgi (i) düğmesinde görünen metin */
+function reasonOf(r: QrsExecutionResult): string | undefined {
+  const m = (r.details ?? []).map((d) => (d.message ?? '').trim()).filter((x) => x && !GECIS.test(x) && !/^trying to start task/i.test(x));
+  return [...new Set(m)].join(' · ').slice(0, 200) || undefined;
+}
+
 export function toRecord(r: QrsExecutionResult): RunRecord | null {
   let stop = realTime(r.stopTime);
   const state = runState(r.status);
@@ -13231,6 +13242,7 @@ export function toRecord(r: QrsExecutionResult): RunRecord | null {
   const start = realTime(r.startTime) ?? (state === 'running' || yarim ? q?.trigger : undefined) ?? (yarim ? stop : undefined);
   if (yarim && !stop && start) stop = lastDetail(r) ?? start;
   if (!r.taskID || !start) return null; // hiç başlamamış
+  const reason = yarim ? reasonOf(r) : undefined;
   return {
     // retry, hata alan denemeyle aynı executionID'yi taşıyabilir: üstüne yazmasın
     id: q?.retry ? r.id : r.executionID || r.id,
@@ -13244,6 +13256,7 @@ export function toRecord(r: QrsExecutionResult): RunRecord | null {
     durationMs: r.duration || (stop ? Date.parse(stop) - Date.parse(start) : undefined),
     node: r.executingNodeName || undefined,
     ...q,
+    ...(reason && { reason }),
   };
 }
 
@@ -14311,6 +14324,12 @@ describe('tamamlanmayan çalışmalar (Skipped, Aborted, Error, Reset)', () => {
     expect(toRecord({ id: 'x', taskID: 'c', status: 9, startTime: YOK, stopTime: YOK, duration: 0 } as never)).toBeNull();
     expect(toRecord({ id: 'x', taskID: 'c', status: 12, startTime: T(5), stopTime: YOK, duration: 0 } as never)).toMatchObject({ state: 'skipped', start: T(5), stop: T(5) });
     expect(toRecord({ id: 'x', taskID: 'c', status: 5, startTime: T(5), stopTime: YOK, duration: 0 } as never)).toMatchObject({ state: 'running', status: 5 });
+  });
+
+  it("Qlik'in yazdığı neden saklanır, durum geçişleri nedene karışmaz", () => {
+    const r = toRecord({ id: 'x', taskID: 'c', status: 9, startTime: YOK, stopTime: YOK, duration: 0, details: [d(1, 'Changing task state to Triggered'), d(1, 'App already updating'), d(1, 'Changing task from Triggered to Skipped')] } as never)!;
+    expect(r.reason).toBe('App already updating');
+    expect(skip(20).reason).toBeUndefined();
   });
 
   it('task çalışırken atlanan tetik, çalışmanın sonucunu örtmez; tek başına atlanan tetik görünür', () => {
@@ -17051,7 +17070,10 @@ export function runView(r: RunRecord, at: number): View {
 }
 
 /** "Tamamlanmadı" görünen çalışmanın Qlik durumu */
-export const incompleteOf = (r: RunRecord | undefined, at: number) => (r && runView(r, at) === 'incomplete' ? INCOMPLETE[r.status] : undefined);
+export function incompleteOf(r: RunRecord | undefined, at: number): { name: string; text: string } | undefined {
+  const x = r && runView(r, at) === 'incomplete' ? INCOMPLETE[r.status] : undefined;
+  return x && r!.reason ? { ...x, text: `${x.text}: ${r!.reason}` } : x;
+}
 
 /** Task'ın seçilen andaki durumu */
 export function taskView(s: TaskStatusAt | undefined, at: number): View {
@@ -17113,13 +17135,17 @@ export function retryWarnings(g: FlowGraph, statuses: Record<string, TaskStatusA
   return out.sort((a, b) => b.ms - a.ms).map((x) => x.w);
 }
 
-/** Son çalışması "Tamamlanmadı" grubunda olan task'lar, en yeniden eskiye */
+/**
+ * Son çalışması "Tamamlanmadı" grubunda olan task'lar, en yeniden eskiye. Pasif task tetiklenince Skipped olur:
+ * beklenen durumdur, zaten "Pasif task tetikleniyor" uyarısı vardır; burada tekrarlanmaz.
+ */
 export function incompleteWarnings(g: FlowGraph, statuses: Record<string, TaskStatusAt>, at: number): GraphWarning[] {
   const out: { start: string; w: GraphWarning }[] = [];
   for (const t of g.tasks) {
     const s = statuses[t.id];
     if (taskView(s, at) !== 'incomplete') continue;
     const r = (s.running ?? s.last)!;
+    if (r.status === 9 && !t.enabled) continue;
     const q = incompleteOf(r, at);
     out.push({ start: r.start!, w: { kind: 'incomplete', severity: 'warn', message: `"${t.name}" ${q?.text ?? 'tamamlanmadı'} (${q ? `${q.name}, ` : ''}${fmtShort(r.start, at)}${r.node ? `, ${r.node}` : ''}).`, taskIds: [t.id] } });
   }
@@ -17702,10 +17728,11 @@ describe('kuyrukta bekleme', () => {
   });
   it('retry ve tamamlanmadı uyarıları', () => {
     const at = T0 + 300 * 60_000;
-    const g = { tasks: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }] } as unknown as FlowGraph;
+    const g = { tasks: ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id.toUpperCase(), enabled: id !== 'd' })) } as unknown as FlowGraph;
     const st = {
       a: { state: 'success' as const, last: r({ start: iso(96), stop: iso(232), attempt: 2, retryMs: 76 * 60_000, firstStart: iso(20) }) },
-      b: { state: 'skipped' as const, last: r({ status: 9, state: 'skipped', stop: iso(1) }) },
+      b: { state: 'skipped' as const, last: r({ status: 9, state: 'skipped', stop: iso(1), reason: 'App already updating' }) },
+      d: { state: 'skipped' as const, last: r({ status: 9, state: 'skipped', stop: iso(1) }) }, // pasif: beklenen durum
       c: { state: 'success' as const, last: r({ stop: iso(9) }) },
     };
     const w = retryWarnings(g, st, at);
@@ -17713,7 +17740,7 @@ describe('kuyrukta bekleme', () => {
     expect(w[0].message).toContain('2. denemede yüklendi: önceki denemelerde 1 sa 16 dk');
     const i = incompleteWarnings(g, st, at);
     expect(i.map((x) => [x.kind, x.taskIds])).toEqual([['incomplete', ['b']]]);
-    expect(i[0].message).toContain('Skipped');
+    expect(i[0].message).toContain('çalıştırılmadı: App already updating (Skipped');
   });
   it('eşiği aşanlar uyarı önemiyle, uzundan kısaya; eşikteki ve 0 (kapalı) uyarı vermez', () => {
     const g = { tasks: ['a', 'b', 'c'].map((id) => ({ id, name: id })) } as unknown as FlowGraph;

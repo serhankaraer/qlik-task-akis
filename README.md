@@ -203,13 +203,16 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   | Retry | Retry |
   | Tamamlanmadı | Skipped, Aborted, AbortInitiated, Aborting, Error, Reset |
 
-  Skipped: tetiklendi ama çalıştırılmadı (ör. task o sırada zaten çalışıyordu). Task çalışırken atlanan tetik, süren
-  çalışmanın sonucunu örtmez; yalnız Çalışma günlüğünde görünür.
+  Skipped: tetiklendi ama çalıştırılmadı. Bilinen nedenler: task pasif; app için reload kapalı ("App not enabled");
+  app'i o sırada başka bir task yüklüyor ("App already updating"); app'i çalıştırabilecek scheduler yok. Qlik'in yazdığı
+  neden kartın ipucunda, günlükte ve Ayrıntı'da gösterilir. Pasif task'ın Skipped olması uyarı üretmez. Task çalışırken
+  atlanan tetik, süren çalışmanın sonucunu örtmez; yalnız Çalışma günlüğünde görünür.
 - **Uyarılar** sekmesinde "Scheduler kuyruğunda bekleme" yanında iki tür daha vardır: "Retry ile yüklendi" (kaçıncı
   deneme, önceki denemelerde geçen süre) ve "Tamamlanmadı" (nedeniyle).
 - **Toplam** süre her yerde kuyruk ve önceki denemeler dahildir; **Yükleme** bunların dışındaki süredir. Toplam akış
   süresi de hata alan ilk denemenin başından sayılır.
-- **Kuyruk ayıklama:** `kuyruk-test.js` (repo kökünde), verilen task'ın QRS kayıtlarını durum geçişleriyle yazar.
+- **Kuyruk ayıklama:** `kuyruk-test.js` (repo kökünde), verilen task'ın QRS kayıtlarını durum geçişleriyle yazar;
+  özetinde Skipped kayıtlarını task'ın etkin/pasif olmasına ve Qlik'in yazdığı nedene göre sayar.
 - **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, app sahibi, son reload, son değiştiren, node, kuyruk, retry, yeniden deneme, zaman aşımı,
   tag/özel özellikler, zamanlama (+ ham QRS alanları), tetikleyenler, tetikledikleri, beslediği mashup app'leri ve
   son 35 günün çalışmaları (daha eskisi düğmeyle).
