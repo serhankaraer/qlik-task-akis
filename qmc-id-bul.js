@@ -53,8 +53,16 @@ function ara(v, id, yol = '') {
     }
     if (alan) kalip = kalip.replace(new RegExp(id, 'gi'), `{${alan}}`);
     else {
-      tam = false;
-      console.log('  reloadtask kaydında yok.');
+      const s = await src.get(`/qrs/selection/${id}`).catch((e) => ({ status: e.message, text: '' }));
+      if (s.status === 200) {
+        const sec = JSON.parse(s.text);
+        console.log(`  SEÇİM KAYDI: QMC bu kimliği geçici olarak üretmiş. Oluşturan: ${sec.modifiedByUserName || '?'}`);
+        for (const i of sec.items || []) console.log(`    içindeki: ${i.type} ${i.objectID || i.objectId || i.objectid} ${i.objectName || i.objectname || ''}`);
+        kalip = kalip.replace(new RegExp(id, 'gi'), '{selection}');
+      } else {
+        tam = false;
+        console.log(`  reloadtask kaydında yok; /qrs/selection: HTTP ${s.status}`);
+      }
     }
   }
   if (tam) console.log(`\nlocal.json'da ortama yazılacak değer:\n  "qmcTaskUrl": ${JSON.stringify(kalip)}`);

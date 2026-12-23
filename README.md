@@ -73,9 +73,11 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
   QRS her task için yalnız son ~4 çalışmayı tuttuğu için uygulama sonuçları kendisi biriktirir (bkz. *Çalışma geçmişi*).
   Geçmiş zaman sorgusu bu birikime dayanır; uygulamanın çalışmaya başlamasından önceki anlar "bilinmiyor" görünür.
 - `qmcUrl`: QMC adresi (boşsa QRS adresinin sunucusundan `https://<sunucu>/qmc` türetilir). `qmcTaskUrl`: ayrıntıdaki
-  task id bağlantısının kalıbı, varsayılan `{qmc}/reloadtask/edit/{id}`. `{...}` içine QRS'in
-  `/qrs/reloadtask/full` kaydındaki herhangi bir alan yazılabilir (ör. `{operational.id}`). Doğru değeri bulmak için
-  QMC'de bir task'ı açıp adresi betiğe verin: `node qmc-id-bul.js "<adres>"` (server klasöründe; yalnız okur).
+  task id bağlantısının kalıbı, varsayılan `{qmc}/reloadtasks/{selection}`. QMC bir task'ı açarken QRS'te geçici bir
+  seçim kaydı oluşturur ve adreste onun kimliğini kullanır. `{selection}` yazılıysa bağlantıya tıklanınca uygulama da
+  aynısını yapar (`POST /qrs/selection/reloadtask`) ve QMC'ye yönlendirir; task'ın kendisine dokunmaz. Kalıbın
+  geri kalanını QMC'deki adresle karşılaştırın ya da adresi betiğe verin: `node qmc-id-bul.js "<adres>"`
+  (server klasöründe; yalnız okur).
   Harici program task'larında bağlantı yoktur.
 - `zenaTags`: Zena'nın tetiklediği task'lara QMC'de verilen tag adları (varsayılan `Zena`, büyük/küçük harf duyarsız).
   Bu tag'li task'lar "Zena" rozeti alır ve "Tetikleyicisi yok" bilgisinden çıkar.
@@ -103,7 +105,7 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
 - Eski sürümün `data/<ortam>/runs.json` dosyası ilk açılışta günlük dosyalara taşınır ve `runs.json.tasindi` olarak
   yeniden adlandırılır (silinmez; sorun olmazsa sonra silebilirsiniz).
 
-Okunan QRS uçları (yalnız GET):
+QRS uçları (QMC bağlantısındaki seçim kaydı dışında hepsi yalnız GET):
 
 | Uç | Ne için |
 |---|---|
@@ -113,6 +115,7 @@ Okunan QRS uçları (yalnız GET):
 | `/qrs/compositeevent/full` | olay tetikleyicileri: koşullar (başarılı/başarısız), AND, zaman penceresi |
 | `/qrs/app/full` | app boyutu (`fileSize`), sahibi, son reload zamanı |
 | `/qrs/executionresult/full` | çalışma sonuçları (durum, başlangıç, bitiş, süre) |
+| `POST /qrs/selection/reloadtask` | yalnız QMC bağlantısına tıklanınca: geçici seçim kaydı |
 
 ## Mashup app'leri
 
@@ -294,7 +297,8 @@ Uygulama `CONFIG_FILE` ile bu dosyayı okur (mutlak yol olabilir): `set CONFIG_F
 
 ## Doğrulanması gerekenler (gerçek QRS'te)
 
-- QMC task sayfası adresi (`qmcTaskUrl`, varsayılan `{qmc}/reloadtask/edit/{id}`).
+- QMC task sayfası adresi (`qmcTaskUrl`, varsayılan `{qmc}/reloadtasks/{selection}`) ve servis kullanıcısının
+  oluşturduğu seçim kaydının başka bir kullanıcının QMC oturumunda açılması.
 - Zamanlama özeti `incrementOption` değerlerini 0 bir kez, 1 saatlik, 2 günlük, 3 haftalık, 4 aylık, 5 özel kabul eder.
 - `ruleState` 1 başarılı, 2 başarısız olarak yorumlanır.
 - `executionresult` durum kodları: 1 tetiklendi, 2 başladı, 3 kuyrukta, 10 yeniden deneniyor (hepsi çalışıyor sayılır), 7 başarılı, 8/11 hata, 6 iptal (hata),
