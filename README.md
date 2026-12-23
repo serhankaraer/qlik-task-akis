@@ -78,6 +78,8 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
 - `flowLimitMinutes`: genel akış süresi limiti (dk, varsayılan 120; 0 kapalı). Seçilen andan önceki **son başarılı
   akışta** zincirin ilk task'ının başlangıcından app'in yüklemesinin bitişine kadar geçen süre bu limiti aşarsa app
   "çok uzun yükleme süresi" uyarısı alır (Uyarılar sekmesinde, kartta ⏱ rozeti).
+- `queueWarnMinutes`: son çalışması kuyrukta bu kadar dakikadan uzun bekleyen task'lar "Kuyrukta bekleme" uyarısı alır
+  (varsayılan 1; 0 kapalı).
 - Sertifikalar: QMC > Certificates > Export, "Platform-independent PEM", şifresiz. `root.pem`, `client.pem`,
   `client_key.pem`; her ortam için ayrı klasör verilebilir (`certDir`). `*.pem` git ve bundle dışında kalır.
 - Ortam değişkenleri: `PORT`, `CONFIG_FILE`, `AUTH_MODE`, `QRS_MODE` (tüm ortamlar için qrs|mock), `QRS_USER_DIRECTORY`,
@@ -160,8 +162,8 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   beklenir, diğer girişler VE'nin zaman penceresi içinde saatler önce bitmiş olabilir; akış en erken başlayan girişin
   zincirinden sayılır (v1.3'ten önce girişler arası 10 dk'yı aşınca süre sıfırlanıyordu). Öncül bulunamazsa
   (elle, zamanlı ya da Zena başlatması) akış o task'ta başlar. Ayrıntıdaki **▸ N adım** düğmesi toplamı oluşturan
-  adımları açar: her task'ın başlangıcı, süresi ve bir önceki adımın bitişinden sonra bekleme süresi; altta toplam
-  çalışma ve toplam bekleme. Araya VE giriyorsa ayrı **VE** satırında girişleri, bitiş saatleri ve son girişi bekleme
+  adımları açar: her task'ın başlangıcı, kuyruk ve yükleme süresi, varsa önceki adımın bitişinden tetiklenmeye kadar
+  geçen süre; altta toplamlar. Araya VE giriyorsa ayrı **VE** satırında girişleri, bitiş saatleri ve son girişi bekleme
   süresi yazar; geçmişte çalışması bulunmayan giriş "geçmişte yok" olarak belirtilir.
 
 ![Sırada task'lar](docs/v12-01-sirada.png)
@@ -177,12 +179,13 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   Task, Zincir ve Mashup sekmelerinin üstünde seçilen ana göre **Hatalı / Çalışıyor / Çok uzun** süzgeçleri vardır
   (sayılarıyla): zincir, içindeki herhangi bir task uyuyorsa; mashup app, yükleyen task'lardan biri uyuyorsa listelenir.
   "Çok uzun": son başarılı akışı `flowLimitMinutes`'ı geçenler.
-- **Node süzgeci** seçilen ana göre task'ın son (ya da süren) çalışmasının node'una bakar. **Kişi süzgeci** üç
-  gruptur: task'ı yaratan, task'ı son değiştiren, app sahibi.
-- **Yaratan:** Qlik task'ı yaratanı saklamaz, yalnız oluşturma tarihini ve son değiştireni verir. Task hiç
-  değiştirilmemişken görülürse son değiştiren yaratandır; bu bilgi `<dataDir>/<ortam>/yaratanlar.json` dosyasına yazılır
-  ve task sonradan değişse de korunur. Uygulama görmeden önce değiştirilmiş task'larda "bilinmiyor" yazar.
-- **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, app sahibi, son reload, yaratan, son değiştiren, node, yeniden deneme, zaman aşımı,
+- **Node süzgeci** seçilen ana göre task'ın son (ya da süren) çalışmasının node'una bakar. **Kişi süzgeci** iki
+  gruptur: task'ı son değiştiren, app sahibi.
+- **Kuyruk süresi** Qlik'in çalışma kaydına yazdığı durum geçişlerinden hesaplanır (`executionresult.details`):
+  Triggered ve Queued durumlarında geçen sürelerin toplamı. Zincir, zamanlama, Zena ve elle başlatmada aynıdır; okuma
+  aralığı (`runsPollSeconds`) sonucu değiştirmez, yalnız "şu an kuyrukta" bilgisini geciktirir. Kaydında geçiş olmayan
+  eski çalışmalarda "-" yazar; akış adımlarında önceki adımın bitişinden "≈" ile yaklaşık gösterilir.
+- **Sağ panel (Ayrıntı):** seçilen andaki durum, app, app boyutu, app sahibi, son reload, son değiştiren, node, kuyruk, yeniden deneme, zaman aşımı,
   tag/özel özellikler, zamanlama (+ ham QRS alanları), tetikleyenler, tetikledikleri, beslediği mashup app'leri ve
   son 35 günün çalışmaları (daha eskisi düğmeyle).
 - **Seçim yokken** ortada tüm ortamın çalışmaları listelenir (yetkiyle görülebilen task'lar). Uygulama böyle açılır;
@@ -220,9 +223,11 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 | Aynı app'e birden çok task | bilgi | bir app'i birden çok task yüklüyor |
 | Karmaşık yükleme | bilgi | zincir `complexDepth` katmandan derin |
 | Çok uzun yükleme süresi | uyarı | seçilen andaki son başarılı akış `flowLimitMinutes`'ı aşıyor (zamana göre değişir) |
+| Kuyrukta bekleme | uyarı | seçilen anda süren ya da son çalışma kuyrukta `queueWarnMinutes`'tan uzun bekledi (zamana göre değişir) |
 | Yükleyeni olmayan mashup app | bilgi | config'teki app'i hiçbir task yüklemiyor (ya da app QRS'te yok) |
 
 ![Gruplu uyarılar](docs/04-uyarilar.png)
+![Kuyrukta bekleme uyarıları](docs/v13-04-kuyruk-uyarisi.png)
 
 ## API
 
@@ -305,7 +310,9 @@ Uygulama `CONFIG_FILE` ile bu dosyayı okur (mutlak yol olabilir): `set CONFIG_F
 - `ruleState` 1 başarılı, 2 başarısız olarak yorumlanır.
 - `executionresult` durum kodları: 1 tetiklendi, 2 başladı, 3 kuyrukta, 10 yeniden deneniyor (hepsi çalışıyor sayılır), 7 başarılı, 8/11 hata, 6 iptal (hata),
   9 atlandı. Hiç başlamamış (1753 tarihli) kayıtlar alınmaz.
-- `createdDate`, `modifiedDate` ve `modifiedByUserName` alanları task kaydında gelir; hiç değişmemiş task'ta iki tarih aynıdır.
+- `modifiedDate` ve `modifiedByUserName` alanları task kaydında gelir.
+- `executionresult/full` yanıtında `details` dizisi "Changing task state …" geçişlerini saatiyle içerir. İçermiyorsa
+  kuyruk süresi "-", akış adımlarında "≈" görünür.
 - `taskSessionTimeout` dakika, `maxRetries` sayı olarak gösterilir.
 - AD: `memberOf` CN adları yetki.json'daki grup adlarıyla birebir (büyük/küçük harf duyarsız) eşleşir.
 
