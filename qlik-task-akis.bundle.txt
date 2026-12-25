@@ -1,7 +1,7 @@
 # qlik-task-akis bundle
 #
 # Geri açmak için: node unbundle.js qlik-task-akis.bundle.txt [hedef-klasör]
-# 76 dosya
+# 84 dosya
 
 <<<<<<<<<< BUNDLE FILE: .gitignore >>>>>>>>>>
 node_modules
@@ -7903,6 +7903,8 @@ Hatalı / Çalışıyor / Kuyrukta / Retry / Tamamlanmadı / Çok uzun süzgeçl
 **Sürüm 1.4:** VE'nin süresi dolunca bekleyen task'ın "çalışmayacak" görünmesi; "VE beklemesi"nin kuyruktan ayrılması;
 birden çok tetikleyici için VEYA düğümü; Ayrıntı'daki günlükte zincir başlangıcına göre görünüm; eksik kayıtların
 "Durumu bilinmiyor" gösterilmesi; çoklu seçimli süzgeçler; bitişi QRS'ten alınamayan çalışmaların sürüyor görünmemesi.
+**Sürüm 1.5:** zincirin süresini belirleyen task'ların (darboğaz) tuvalde vurgulanması; QRS'ten ilk okumadan sonra
+yalnız değişen kayıtların okunması.
 Kurulum ve güncelleme: [Kurulum ve güncelleme](#kurulum-ve-güncelleme-çalışma-geçmişini-kaybetmeden).
 Sonraki adımlar: mashup kodundan sayfa çıkarma; app içindeki Script Designer akışlarıyla QVD bazında lineage ve etki analizi.
 
@@ -8001,6 +8003,21 @@ Okunan QRS uçları (yalnız GET):
 | `/qrs/compositeevent/full` | olay tetikleyicileri: koşullar (başarılı/başarısız), AND, zaman penceresi |
 | `/qrs/app/full` | app boyutu (`fileSize`), sahibi, son reload zamanı |
 | `/qrs/executionresult/full` | çalışma sonuçları (durum, başlangıç, bitiş, süre) |
+| `/qrs/tag/full`, `/qrs/stream/full` | ad değişikliğini fark etmek için |
+| `/qrs/<uç>/count` | artımlı okumadan sonra kayıt sayısının denetimi |
+
+**Artımlı okuma.** Açılışta ve sonra saatte bir her şey baştan okunur; aradaki 5 dakikalık okumalarda QRS'e filtre
+verilip yalnız değişenler istenir (`modifiedDate gt '…'`; app'te `lastReloadTime` de; çalışmalarda son bir saatte
+başlayan ya da biten ile bitişi yazılmamış olanlar). Kayıp olmaması için her okumada üç denetim yapılır, biri
+tutmazsa o uç hemen baştan okunur:
+
+- Aralık, eldeki en yeni kaydın tarihinden biraz geriden başlar (10 dk; çalışmalarda 1 saat). O kayıtlar yanıtta yeniden
+  gelmelidir. Gelmiyor ama QRS'te duruyorlarsa filtre o sunucuda güvenilir değildir (ör. saat dilimi): günlüğe uyarı
+  yazılır ve o uç, uygulama yeniden başlayana kadar her seferinde tümüyle okunur.
+- Eldeki kayıt sayısı QRS'in `count` yanıtıyla tutmalıdır (silinenler).
+- Task ya da tetikleyici değiştiyse tetikleyicilerin tümü, tag ya da stream adı değiştiyse her şey baştan okunur.
+
+Okuma süreleri uç uç, sunucu günlüğünde ve üst çubuktaki QRS zamanının ipucunda yazar ("tümü" / "yalnız değişenler").
 
 ## Mashup app'leri
 
@@ -8073,6 +8090,14 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 
 ![VE süresi doldu](docs/v14-01-ve-suresi.png)
 ![VEYA düğümü](docs/v14-02-veya.png)
+- **Darboğaz:** zincirin süresini belirleyen yol turuncu çerçeve ve kalın okla vurgulanır (araç çubuğundaki **Darboğazı
+  göster**). Son başarılı akışta bitişten geriye gidilir; her adımda sonraki task'ı fiilen başlatan, VE'de **en geç biten**
+  giriş izlenir. Kartta task'ın kendi süresi (kuyruk ve retry dahil) ve toplamdaki payı yazar. Dolu turuncu rozet,
+  kısaltılırsa en çok kazandıracak task'tır. Sol üstteki kutu ilk üçünü "en çok … kazandırır" ile listeler: task hiç sürmeseydi zincir
+  en fazla bu kadar erken biterdi, sonrasında başka bir kol belirleyici olur. Bir task odaktayken ("Yukarı", "İkisi") yol o
+  task'a kadardır; "Tüm zincir" ve "Aşağı"da toplam akışı en uzun olan task'a kadar.
+
+![Darboğaz](docs/v15-01-darbogaz.png)
 - **Kartlar sürüklenebilir;** konumlar tarayıcıda ortam başına saklanır. Tuvalin sağ üstündeki **⚙** menüsü:
   *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
 - **Sol panel (Listeler):** Task (arama, stream/tag/node/kişi filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
@@ -8196,6 +8221,7 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 | `GET /api/graph?ortam=` | graf (kullanıcının görebildiği kadarı), QRS okuma zamanı, okuma aralığı (dk), mashup okuma zamanı/hatası. gzip + ETag (değişmediyse 304) |
 | `GET /api/version?ortam=` | sunucu önbelleğinin sürümü (sayfa 20 sn'de bir yoklar, yalnız değişince veriyi yeniden ister) |
 | `GET /api/status?ortam=&at=` | seçilen andaki task durumları (`pending` = öncül bekliyor, `blocked` = VE süresi doldu / öncülü çalışmayacak), VE durumları, toplam akış süreleri ve adımları (`at` ISO; yoksa şimdi). Çalışmalar yeniden okunana kadar önbellekten, gzip |
+| `GET /api/critical?ortam=&taskId=&at=` | task'ın `at`'tan önceki son başarılı akışında süreyi belirleyen yol: adım başına kendi süresi (`ownMs`) ve en çok kazanç (`gainMs`) |
 | `GET /api/runs/task?ortam=&taskId=&tum=1` | bir task'ın çalışmaları (`chain`: zincirinin başlangıcı, `missing`: eksik kayıt): son 35 gün (`more`: daha eskisi var); `tum=1` tüm geçmiş |
 | `POST /api/runs/between?ortam=` `{from, to, taskIds}` ya da `{from, to, tum: true}` | çalışmalar listesi (`tum`: görülebilen tüm task'lar), `total` toplam kayıt sayısı |
 | `GET /api/health` | `{ok:true}` |
@@ -10730,6 +10756,19 @@ export class GraphController {
     return t;
   }
 
+  /** Task'ın seçilen andan önceki son başarılı akışında süreyi belirleyen yol (darboğaz) */
+  @Get('critical')
+  async critical(@Req() req: Request, @Query('ortam') id: string, @Query('taskId') taskId: string, @Query('at') at?: string) {
+    const w = this.who(req);
+    const o = this.ortamFor(w, id);
+    const t = this.time(at);
+    return this.wrap(async () => {
+      const vis = await this.visible(w, o.id);
+      if (!vis.has(taskId)) throw new HttpException({ error: 'Task bulunamadı' }, HttpStatus.NOT_FOUND);
+      return { path: this.ortam.critical(o.id, taskId, t, vis) };
+    });
+  }
+
   /** Bir task'ın depodaki tüm çalışmaları (yeniden eskiye) */
   @Get('runs/task')
   async taskRuns(@Req() req: Request, @Query('ortam') id: string, @Query('taskId') taskId: string, @Query('tum') tum?: string) {
@@ -11913,6 +11952,18 @@ export interface FlowGraph {
   complexDepth: number;
 }
 
+/** Bir QRS ucunun son okunması */
+export interface ReadInfo {
+  endpoint: string;
+  ms: number;
+  /** tümü okundu (false: yalnız değişenler) */
+  full: boolean;
+  /** QRS'ten gelen kayıt sayısı */
+  rows: number;
+  /** önbellektekinden farklı çıkan ya da silinen kayıt var */
+  changed: boolean;
+}
+
 export interface GraphResponse {
   ortam: string;
   graph: FlowGraph;
@@ -11923,6 +11974,8 @@ export interface GraphResponse {
   source: 'qrs' | 'mock';
   /** sunucunun Qlik'i okuma aralığı (dk); saatin katlarında */
   cacheMinutes: number;
+  /** son okumada istek başına süre ve kayıt sayısı */
+  reads?: ReadInfo[];
   /** mashup config son okuma zamanı ve hatası */
   mashupUpdatedAt?: string;
   mashupError?: string;
@@ -12026,6 +12079,24 @@ export interface FlowTiming {
   path: FlowStep[];
 }
 
+/** Zincirin süresini belirleyen yolun bir adımı */
+export interface CriticalStep extends FlowStep {
+  /** önceki adımdan bu VE üzerinden geçildi */
+  joinId?: string;
+  /** task'ın kendi süresi: kuyruk + önceki denemeler + yükleme */
+  ownMs: number;
+  /** task hiç sürmeseydi zincir en çok bu kadar erken biterdi (sonra başka bir kol belirleyici olur) */
+  gainMs: number;
+}
+
+/** Darboğaz: bitişten geriye, her adımda sonrakini fiilen başlatan task'lar */
+export interface CriticalPath {
+  start: string;
+  stop: string;
+  durationMs: number;
+  steps: CriticalStep[];
+}
+
 export interface TaskStatusAt {
   /** seçilen anda durum: çalışıyor / son biten çalışmanın sonucu / bilinmiyor */
   state: RunState;
@@ -12061,6 +12132,8 @@ export interface StatusResponse {
   joins: Record<string, JoinStatusAt>;
   /** çalışmaların QRS'ten son okunma zamanı */
   runsUpdatedAt?: string;
+  /** çalışmaların son okunması */
+  runsRead?: ReadInfo;
   /** depodaki en eski kayıt (öncesi bilinmez) */
   oldest?: string;
   runsError?: string;
@@ -12338,13 +12411,14 @@ import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nest
 import * as path from 'path';
 import type { AppConfig, OrtamConfig } from '../config';
 import { buildGraph } from '../graph/build-graph';
-import type { FlowGraph, GraphResponse, JoinStatusAt, RunRecord, StatusResponse, TaskNode, TaskStatusAt } from '../graph/model';
+import type { CriticalPath, FlowGraph, GraphResponse, JoinStatusAt, ReadInfo, RunRecord, StatusResponse, TaskNode, TaskStatusAt } from '../graph/model';
 import type { AppIdEntry } from '../mashup/js-literal';
 import { loadMashupConfig } from '../mashup/mashup-source';
 import { makeSource, type SnapshotSource } from '../qrs/qrs-source';
 import { RunStore } from '../runs/run-store';
 import { blockedResolver } from '../runs/blocked';
-import { ancestorsOf, flowTiming, incomingGroups, originOf, rootsOf, withRetry, type FlowMemo } from '../runs/flow';
+import { criticalPath } from '../runs/critical';
+import { ancestorsOf, flowTiming, incomingGroups, lastSuccess, originOf, rootsOf, withRetry, type FlowMemo } from '../runs/flow';
 import { missedRuns } from '../runs/plan';
 import { statusAt } from '../runs/status';
 
@@ -12377,6 +12451,8 @@ export interface CacheVersion {
   graph: string;
   runs: string;
 }
+
+const readText = (r: ReadInfo) => `${r.endpoint} ${r.ms} ms ${r.full ? 'tümü' : 'değişen'} ${r.rows}`;
 
 /** Saatin bir sonraki `minutes` katı (ör. 5 → :00, :05, :10…). 1 sn pay: zamanlayıcı birkaç ms erken çalışırsa aynı an iki kez okunmaz. */
 export function nextReadAt(now: number, minutes: number): number {
@@ -12503,11 +12579,12 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
         updatedAt: new Date().toISOString(),
         loadMs: Date.now() - t0,
         source: st.source.kind,
+        reads: st.source.reads?.graph,
         cacheMinutes: this.cfg.cache.minutes,
         mashupUpdatedAt: mashup.at,
         mashupError: mashup.error,
       };
-      this.log.log(`[${st.cfg.id}] QRS okundu: ${graph.stats.tasks} task, ${graph.stats.triggers} olay tetikleyicisi, ${graph.stats.chains} zincir, ${graph.stats.mashups} mashup app (${st.current.loadMs} ms)`);
+      this.log.log(`[${st.cfg.id}] QRS okundu: ${graph.stats.tasks} task, ${graph.stats.triggers} olay tetikleyicisi, ${graph.stats.chains} zincir, ${graph.stats.mashups} mashup app (${st.current.loadMs} ms${st.current.reads?.length ? `: ${st.current.reads.map(readText).join(', ')}` : ''})`);
     } catch (e) {
       const msg = (e as Error).message;
       this.log.error(`[${st.cfg.id}] QRS okunamadı: ${msg}`);
@@ -12519,7 +12596,10 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
   private async pollRuns(st: OrtamState): Promise<void> {
     if (!st.source) return;
     try {
-      st.runs.merge(await st.source.loadRuns());
+      const { results, gone } = await st.source.loadRuns();
+      st.runs.merge(results, Date.now(), gone);
+      const r = st.source.reads?.runs;
+      if (r) this.log.log(`[${st.cfg.id}] Çalışmalar okundu: ${readText(r)}`);
     } catch (e) {
       st.runs.error = (e as Error).message;
       this.log.warn(`[${st.cfg.id}] Çalışmalar okunamadı: ${st.runs.error}`);
@@ -12578,10 +12658,25 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
         if (s.state !== 'unknown' || s.last) statuses[task] = s;
       }
     }
-    const res: StatusResponse = { ortam: st.cfg.id, at: new Date(t).toISOString(), statuses, joins, runsUpdatedAt: st.runs.updatedAt, oldest: st.runs.oldest(), runsError: st.runs.error, flowLimitMin: st.cfg.flowLimitMinutes, queueWarnMin: st.cfg.queueWarnMinutes };
+    const res: StatusResponse = { ortam: st.cfg.id, at: new Date(t).toISOString(), statuses, joins, runsUpdatedAt: st.runs.updatedAt, runsRead: st.source?.reads?.runs, oldest: st.runs.oldest(), runsError: st.runs.error, flowLimitMin: st.cfg.flowLimitMinutes, queueWarnMin: st.cfg.queueWarnMinutes };
     if (st.statusCache.size > 30) st.statusCache.clear();
     st.statusCache.set(key, res);
     return res;
+  }
+
+  /** Task'ın seçilen andan önceki son başarılı akışında süreyi belirleyen yol; görülemeyen task'ların kimliği verilmez */
+  critical(id: string, taskId: string, at: number | undefined, visible: Set<string>): CriticalPath | null {
+    const st = this.state(id);
+    const groups = this.graphIndex(st)?.groups;
+    if (!groups) return null;
+    const now = Date.now();
+    const t = at ?? now;
+    const idx = st.runs.indexFor(t, now);
+    const runsOf = (x: string) => idx.forTask(x);
+    const last = lastSuccess(runsOf(taskId), t);
+    if (!last) return null;
+    const c = criticalPath(last, groups, runsOf);
+    return { ...c, steps: c.steps.map((s) => (visible.has(s.taskId) ? s : { ...s, taskId: '' })) };
   }
 
   private lastState(task: string, t: number, now: number, runsOf: (id: string) => RunRecord[]): TaskStatusAt {
@@ -12692,13 +12787,18 @@ import * as https from 'https';
 import * as http from 'http';
 import * as path from 'path';
 import type { QrsConfig } from '../config';
+import type { ReadInfo } from '../graph/model';
 import type { QrsCompositeEvent, QrsExecutionResult, QrsSnapshot } from './qrs-types';
+import { SyncedList, type QrsLister } from './synced-list';
+import { SyncedRuns, type RunBatch } from './synced-runs';
 
 export interface SnapshotSource {
   readonly kind: 'qrs' | 'mock';
   load(): Promise<QrsSnapshot>;
   /** Son çalışma sonuçları (QRS task başına yalnız son birkaçını tutar) */
-  loadRuns(): Promise<QrsExecutionResult[]>;
+  loadRuns(): Promise<RunBatch>;
+  /** son okumadaki istekler ve süreleri */
+  readonly reads?: { graph: ReadInfo[]; runs?: ReadInfo };
 }
 
 /**
@@ -12729,7 +12829,7 @@ export class MockSource implements SnapshotSource {
     };
   }
 
-  async loadRuns(): Promise<QrsExecutionResult[]> {
+  async loadRuns(): Promise<RunBatch> {
     const raw = this.raw();
     const now = this.now();
     const day = new Date(now);
@@ -12739,7 +12839,7 @@ export class MockSource implements SnapshotSource {
     const failYesterday = new Set<string>(this.fail?.yesterday ?? raw._mock?.failYesterday ?? []);
     const runs = [...simulate(raw, yesterday, now, failYesterday, 'd'), ...simulate(raw, now - 30 * 60_000, now, failToday, 't')];
     const takili = (raw.reloadTasks as { id: string; name: string }[]).find((t) => t.name === raw._mock?.takili);
-    return takili ? [...runs.filter((r) => r.taskID !== takili.id), ...stuck(takili.id, day.getTime() - 5 * 86400_000)] : runs;
+    return { results: takili ? [...runs.filter((r) => r.taskID !== takili.id), ...stuck(takili.id, day.getTime() - 5 * 86400_000)] : runs };
   }
 }
 
@@ -12879,14 +12979,56 @@ function stuck(taskID: string, t0: number): QrsExecutionResult[] {
 
 type Getter = (pathAndQuery: string) => Promise<{ status: number; text: string }>;
 
+/** Artımlı okumanın göremeyeceği değişiklikler (ör. kullanıcı adı) için bu aralıkla her şey baştan okunur */
+const FULL_EVERY_MS = 55 * 60_000;
+
+type Row<K extends keyof QrsSnapshot> = NonNullable<QrsSnapshot[K]>[number];
+
 /**
- * Gerçek QRS: /full uçları paralel okunur.
+ * Gerçek QRS. İlk okuma ve saatte bir: /full uçlarının tümü. Aradakiler: yalnız değişen kayıtlar (bkz. SyncedList).
  * Sertifikayla 4242'ye bağlanır; X-Qlik-User = config'deki servis kullanıcısı; her istekte xrfkey.
  */
 export class QrsSource implements SnapshotSource {
   readonly kind = 'qrs' as const;
   private readonly log = new Logger('QRS');
   private readonly get: Getter;
+  readonly reads: { graph: ReadInfo[]; runs?: ReadInfo } = { graph: [] };
+
+  private readonly apps = new SyncedList<Row<'apps'>>({
+    endpoint: 'app',
+    keys: ['name', 'fileSize', 'lastReloadTime', 'modifiedDate', 'published', 'stream', 'owner'],
+    dates: [['modifiedDate', 'lastReloadTime'], ['modifiedDate']],
+  });
+  private readonly reloadTasks = new SyncedList<Row<'reloadTasks'>>({
+    endpoint: 'reloadtask',
+    keys: ['name', 'enabled', 'taskType', 'app', 'tags', 'customProperties', 'maxRetries', 'taskSessionTimeout', 'modifiedDate', 'modifiedByUserName'],
+    dates: [['modifiedDate']],
+  });
+  private readonly schemaEvents = new SyncedList<Row<'schemaEvents'>>({
+    endpoint: 'schemaevent',
+    keys: ['name', 'enabled', 'eventType', 'reloadTask', 'externalProgramTask', 'userSyncTask', 'timeZone', 'daylightSavingTime', 'startDate', 'expirationDate', 'schemaFilterDescription', 'incrementDescription', 'incrementOption', 'modifiedDate'],
+    dates: [['modifiedDate']],
+  });
+  private readonly compositeEvents = new SyncedList<Row<'compositeEvents'>>({
+    endpoint: 'compositeevent',
+    keys: ['name', 'enabled', 'eventType', 'timeConstraint', 'compositeRules', 'reloadTask', 'externalProgramTask', 'userSyncTask', 'modifiedDate'],
+    dates: [['modifiedDate']],
+  });
+  private readonly runs = new SyncedRuns();
+  private readonly lister: QrsLister = {
+    list: (endpoint, filter) => this.list(endpoint, false, filter ? `?filter=${encodeURIComponent(filter)}` : ''),
+    count: async (endpoint) => {
+      const r = await this.get(`/qrs/${endpoint}/count`);
+      return r.status === 200 ? Number(JSON.parse(r.text).value) : -1;
+    },
+    warn: (m) => this.log.warn(m),
+  };
+  private lastFull = 0;
+  private lastFullRuns = 0;
+  /** tag ve stream adları: değişirse onları taşıyan kayıtların tarihi değişmez */
+  private names?: string;
+  /** task ya da tetikleyici değişti: tetikleyiciler tümüyle okunana kadar açık kalır */
+  private eventsDirty = false;
 
   constructor(
     private readonly cfg: QrsConfig,
@@ -12962,19 +13104,54 @@ export class QrsSource implements SnapshotSource {
     return data as T[];
   }
 
-  async load(): Promise<QrsSnapshot> {
-    const [apps, reloadTasks, externalProgramTasks, schemaEvents, compositeEvents] = await Promise.all([
-      this.list<NonNullable<QrsSnapshot['apps']>[number]>('app'),
-      this.list<QrsSnapshot['reloadTasks'][number]>('reloadtask'),
-      this.list<QrsSnapshot['externalProgramTasks'][number]>('externalprogramtask', true),
-      this.list<QrsSnapshot['schemaEvents'][number]>('schemaevent'),
-      this.list<QrsSnapshot['compositeEvents'][number]>('compositeevent'),
-    ]);
-    return { apps, reloadTasks, externalProgramTasks, schemaEvents, compositeEvents };
+  /** Tag ve stream adlarının özeti; okunamazsa undefined (saatlik tam okuma yeterli sayılır) */
+  private async readNames(): Promise<string | undefined> {
+    try {
+      const lists = await Promise.all(['tag', 'stream'].map((e) => this.list<{ id: string; name: string }>(e)));
+      return lists.map((l) => l.map((x) => `${x.id}=${x.name}`).sort().join()).join('|');
+    } catch {
+      return undefined;
+    }
   }
 
-  async loadRuns(): Promise<QrsExecutionResult[]> {
-    return this.list<QrsExecutionResult>('executionresult');
+  async load(): Promise<QrsSnapshot> {
+    const t0 = Date.now();
+    const names = await this.readNames();
+    const full = t0 - this.lastFull >= FULL_EVERY_MS || names !== this.names;
+    const read = <T extends { id: string }>(l: SyncedList<T>, all = full) => l.read(this.lister, all);
+    // harici program task'ları az sayıdadır: hep tümü
+    const [apps, tasks, schema, composite, external] = await Promise.all([
+      read(this.apps),
+      read(this.reloadTasks),
+      read(this.schemaEvents),
+      read(this.compositeEvents),
+      this.list<Row<'externalProgramTasks'>>('externalprogramtask', true),
+    ]);
+    const infos = [apps, tasks, schema, composite];
+    // QMC bir task'ı tetikleyicileriyle birlikte kaydeder; koşul değişikliği olayın kendi tarihine yansımayabilir
+    this.eventsDirty ||= !full && [tasks, schema, composite].some((x) => x.changed);
+    if (this.eventsDirty) {
+      const again = await Promise.all([read(this.schemaEvents, true), read(this.compositeEvents, true)]);
+      infos.splice(2, 2, ...again);
+      this.eventsDirty = false;
+    }
+    if (full) ((this.lastFull = t0), (this.names = names));
+    this.reads.graph = infos;
+    return {
+      apps: this.apps.values,
+      reloadTasks: this.reloadTasks.values,
+      externalProgramTasks: external,
+      schemaEvents: this.schemaEvents.values,
+      compositeEvents: this.compositeEvents.values,
+    };
+  }
+
+  async loadRuns(): Promise<RunBatch> {
+    const t0 = Date.now();
+    const { info, ...batch } = await this.runs.read(this.lister, t0 - this.lastFullRuns >= FULL_EVERY_MS);
+    if (info.full) this.lastFullRuns = t0;
+    this.reads.runs = info;
+    return batch;
   }
 }
 
@@ -13064,6 +13241,7 @@ export interface QrsCompositeRule {
 
 export interface QrsCompositeEvent {
   id: string;
+  modifiedDate?: string;
   name: string;
   enabled: boolean;
   eventType?: number;
@@ -13078,6 +13256,7 @@ export interface QrsApp {
   id: string;
   name: string;
   fileSize?: number;
+  modifiedDate?: string;
   lastReloadTime?: string;
   published?: boolean;
   stream?: { id: string; name: string } | null;
@@ -13111,6 +13290,195 @@ export interface QrsSnapshot {
 }
 
 <<<<<<<<<< BUNDLE END: server/src/qrs/qrs-types.ts >>>>>>>>>>
+
+<<<<<<<<<< BUNDLE FILE: server/src/qrs/synced-list.ts >>>>>>>>>>
+import type { ReadInfo } from '../graph/model';
+
+/** QrsSource'un listelere verdiği istekler; tam okuma ile artımlı okuma arasındaki istekler (testte sahtesi verilir) */
+export interface QrsLister {
+  /** GET /qrs/<uç>/full[?filter=…] */
+  list<T>(endpoint: string, filter?: string): Promise<T[]>;
+  /** GET /qrs/<uç>/count */
+  count(endpoint: string): Promise<number>;
+  warn(message: string): void;
+}
+
+export interface SyncedOptions<T> {
+  endpoint: string;
+  /** saklanan alanlar */
+  keys: (keyof T)[];
+  /** filtrede kullanılan tarih alanları; ilk küme QRS'te çalışmazsa sıradaki denenir */
+  dates: (keyof T & string)[][];
+}
+
+/** Son görülen tarihten ne kadar geriye bakılır: düğümler arası saat farkı ve o sırada süren kayıtlar */
+const OVERLAP_MS = 10 * 60_000;
+
+const GONE_LIMIT = 20;
+
+/**
+ * Yanıtta beklenip gelmeyen kayıtlar QRS'ten silinmiş mi. exists: duruyorlar, yani filtre onları kaçırdı;
+ * unknown: tek tek sorulamayacak kadar çok ya da sorgu hata aldı.
+ */
+export async function confirmGone(q: QrsLister, endpoint: string, ids: string[]): Promise<'gone' | 'exists' | 'unknown'> {
+  if (!ids.length) return 'gone';
+  if (ids.length > GONE_LIMIT) return 'unknown';
+  try {
+    return (await q.list<{ id: string }>(endpoint, ids.map((x) => `id eq ${x}`).join(' or '))).length ? 'exists' : 'gone';
+  } catch {
+    return 'unknown';
+  }
+}
+
+const time = (v: unknown) => (typeof v === 'string' && !v.startsWith('1753') ? Date.parse(v) || 0 : 0);
+export const after = (field: string, ms: number) => `${field} gt '${new Date(ms).toISOString()}'`;
+
+/**
+ * QRS'teki bir kayıt türünün bellekteki kopyası. İlk okuma tümünü alır; sonrakiler yalnız değişenleri ister ve
+ * kopyanın eksiksiz kaldığını her seferinde sınar:
+ *  - Aralık, elimizdeki en yeni kaydın tarihinden biraz geriden başlar. O kayıtların yanıtta yeniden gelmesi gerekir;
+ *    gelmezse filtre bu sunucuda beklendiği gibi çalışmıyordur (ör. saat dilimi) ve tümü okunur.
+ *  - Kayıt sayısı QRS'teki sayıyla tutmalıdır; tutmazsa kayıt silinmiş ya da eski tarihle eklenmiştir, tümü okunur.
+ */
+export class SyncedList<T extends { id: string }> {
+  private items?: Map<string, T>;
+  /** denenen tarih kümesi; hiçbiri çalışmıyorsa artımlı okuma kapalı */
+  private variant = 0;
+
+  constructor(private readonly opt: SyncedOptions<T>) {}
+
+  get values(): T[] {
+    return [...(this.items?.values() ?? [])];
+  }
+
+  private pick(x: T): T {
+    const o = {} as T;
+    for (const k of ['id' as keyof T, ...this.opt.keys]) if (x[k] !== undefined) o[k] = x[k];
+    return o;
+  }
+
+  private newest(x: T): number {
+    return Math.max(0, ...(this.opt.dates[this.variant] ?? []).map((k) => time(x[k])));
+  }
+
+  async read(q: QrsLister, full: boolean): Promise<ReadInfo> {
+    const t0 = Date.now();
+    const { endpoint } = this.opt;
+    const part = full ? undefined : await this.readChanged(q, t0);
+    if (part) return { endpoint, ms: Date.now() - t0, full: false, ...part };
+    const rows = await q.list<T>(endpoint);
+    const next = new Map(rows.map((x) => [x.id, this.pick(x)]));
+    const old = this.items;
+    this.items = next;
+    return { endpoint, ms: Date.now() - t0, full: true, rows: rows.length, changed: !old || old.size !== next.size || [...next].some(([id, x]) => !same(old.get(id), x)) };
+  }
+
+  /** undefined: kopyanın eksiksiz olduğu doğrulanamadı, tümü okunmalı */
+  private async readChanged(q: QrsLister, now: number): Promise<{ rows: number; changed: boolean } | undefined> {
+    const dates = this.opt.dates[this.variant];
+    if (!this.items?.size || !dates) return undefined;
+    const last = Math.max(...[...this.items.values()].map((x) => this.newest(x)));
+    if (!last) return undefined;
+    const from = Math.min(last, now) - OVERLAP_MS;
+    let rows: T[];
+    try {
+      rows = await q.list<T>(this.opt.endpoint, dates.map((d) => after(d, from)).join(' or '));
+    } catch (e) {
+      return this.reject(q, (e as Error).message);
+    }
+    const got = new Set(rows.map((x) => x.id));
+    const lost = [...this.items.values()].filter((x) => this.newest(x) > from && !got.has(x.id));
+    const gone = await confirmGone(q, this.opt.endpoint, lost.map((x) => x.id));
+    if (gone === 'unknown') return undefined;
+    if (gone === 'exists') return this.reject(q, 'filtre bilinen kayıtları getirmedi');
+    const next = new Map(this.items);
+    for (const x of lost) next.delete(x.id);
+    let changed = lost.length > 0;
+    for (const x of rows) {
+      const p = this.pick(x);
+      if (!same(next.get(x.id), p)) changed = true;
+      next.set(x.id, p);
+    }
+    if ((await q.count(this.opt.endpoint).catch(() => -1)) !== next.size) return undefined;
+    this.items = next;
+    return { rows: rows.length, changed };
+  }
+
+  private reject(q: QrsLister, why: string): undefined {
+    this.variant++;
+    q.warn(`/qrs/${this.opt.endpoint}: yalnız değişenler okunamadı (${why}); ${this.opt.dates[this.variant] ? 'başka filtre denenecek' : 'bundan sonra her seferinde tümü okunacak'}`);
+    return undefined;
+  }
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+<<<<<<<<<< BUNDLE END: server/src/qrs/synced-list.ts >>>>>>>>>>
+
+<<<<<<<<<< BUNDLE FILE: server/src/qrs/synced-runs.ts >>>>>>>>>>
+import type { ReadInfo } from '../graph/model';
+import type { QrsExecutionResult } from './qrs-types';
+import { after, confirmGone, type QrsLister } from './synced-list';
+
+/** Son görülen başlangıç/bitişten ne kadar geriye bakılır */
+const OVERLAP_MS = 60 * 60_000;
+const ENDPOINT = 'executionresult';
+
+const time = (v?: string) => (v && !v.startsWith('1753') ? Date.parse(v) || 0 : 0);
+const newest = (r: Pick<QrsExecutionResult, 'startTime' | 'stopTime'>) => Math.max(time(r.startTime), time(r.stopTime));
+
+export interface RunBatch {
+  results: QrsExecutionResult[];
+  /**
+   * undefined: QRS'teki bütün kayıtlar (listede olmayan silinmiştir). Doluysa results yalnız yeni/değişen kayıtlardır,
+   * gone da önceki okumada görülüp QRS'ten silinmiş olanlardır.
+   */
+  gone?: string[];
+}
+
+/**
+ * Çalışma sonuçlarını artımlı okur: son bir saatte başlayan ya da biten ve bitişi henüz yazılmamış kayıtlar.
+ * Önceki okumada görülen yeni ve açık kayıtların yanıtta yine bulunması gerekir; eksik olan QRS'ten silinmemişse
+ * filtre güvenilir değildir, tümü okunur.
+ */
+export class SyncedRuns {
+  /** bir sonraki yanıtta aranacak kayıtlar */
+  private expect: QrsExecutionResult[] = [];
+  private last = 0;
+  private broken = false;
+
+  async read(q: QrsLister, full: boolean): Promise<RunBatch & { info: ReadInfo }> {
+    const t0 = Date.now();
+    const part = full || this.broken || !this.last ? undefined : await this.readChanged(q, t0);
+    const results = part?.results ?? (await q.list<QrsExecutionResult>(ENDPOINT));
+    this.last = results.reduce((m, r) => Math.max(m, newest(r)), part ? this.last : 0);
+    this.expect = results.map(({ id, taskID, status, startTime, stopTime }) => ({ id, taskID, status, startTime, stopTime }));
+    return { results, gone: part?.gone, info: { endpoint: ENDPOINT, ms: Date.now() - t0, full: !part, rows: results.length, changed: results.length > 0 } };
+  }
+
+  private async readChanged(q: QrsLister, now: number): Promise<Required<RunBatch> | undefined> {
+    const from = Math.min(this.last, now) - OVERLAP_MS;
+    let results: QrsExecutionResult[];
+    try {
+      results = await q.list<QrsExecutionResult>(ENDPOINT, `${after('startTime', from)} or ${after('stopTime', from)} or stopTime lt '1900-01-01T00:00:00.000Z'`);
+    } catch (e) {
+      return this.reject(q, (e as Error).message);
+    }
+    const got = new Set(results.map((r) => r.id));
+    const lost = this.expect.filter((r) => !got.has(r.id) && (newest(r) > from || !time(r.stopTime))).map((r) => r.id);
+    const state = await confirmGone(q, ENDPOINT, lost);
+    if (state === 'exists') return this.reject(q, 'filtre bilinen kayıtları getirmedi');
+    return state === 'gone' ? { results, gone: lost } : undefined;
+  }
+
+  private reject(q: QrsLister, why: string): undefined {
+    this.broken = true;
+    q.warn(`/qrs/${ENDPOINT}: yalnız yeni çalışmalar okunamadı (${why}); bundan sonra her seferinde tümü okunacak`);
+    return undefined;
+  }
+}
+
+<<<<<<<<<< BUNDLE END: server/src/qrs/synced-runs.ts >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: server/src/runs/blocked.ts >>>>>>>>>>
 import type { JoinStatusAt, RunRecord, TaskStatusAt } from '../graph/model';
@@ -13172,6 +13540,85 @@ export function blockedResolver({ groups, runsOf, t, statusOf }: BlockedInput) {
 
 <<<<<<<<<< BUNDLE END: server/src/runs/blocked.ts >>>>>>>>>>
 
+<<<<<<<<<< BUNDLE FILE: server/src/runs/critical.ts >>>>>>>>>>
+import type { CriticalPath, RunRecord } from '../graph/model';
+import { matchGroup, stepOf, type Group } from './flow';
+import { runBegin } from './queue';
+import { attemptOf } from './retry';
+
+interface CNode {
+  run: RunRecord;
+  head?: RunRecord;
+  /** ilk denemenin başlangıcı */
+  begin: number;
+  stop: number;
+  /** bu çalışmayı başlatan tetikleyicinin girişleri; en geç biten başta */
+  inputs: CNode[];
+  joinId?: string;
+}
+
+/**
+ * Zincirin süresini belirleyen yol: bitişten geriye, her adımda task'ı fiilen başlatan (VE'de en geç biten) girişe
+ * gidilir. Yoldaki bir adım kısalırsa zincir erken biter; yolda olmayan bir task'ın kısalması zinciri kısaltmaz.
+ * (flowOfRun ise en erken başlayan köke gider: toplam süre oradan ölçülür.)
+ */
+export function criticalPath(last: RunRecord, groups: Map<string, Group[]>, runsOf: (id: string) => RunRecord[]): CriticalPath {
+  const nodes = new Map<string, CNode>();
+  const build = (run: RunRecord): CNode => {
+    const known = nodes.get(run.id);
+    if (known) return known;
+    const head = attemptOf(run, runsOf)?.head;
+    const begin = runBegin(head ?? run);
+    const n: CNode = { run, head, begin, stop: Date.parse(run.stop!), inputs: [] };
+    nodes.set(run.id, n);
+    let best = -Infinity;
+    for (const g of groups.get(run.taskId) ?? []) {
+      const m = matchGroup(g, begin, runsOf);
+      if (!m) continue;
+      const inputs = m.inputs.map((x) => x.run).sort((a, b) => Date.parse(b.stop!) - Date.parse(a.stop!));
+      // birden çok tetikleyici (VEYA) uyuyorsa başlangıca en yakın olanı
+      const at = Date.parse(inputs[0].stop!);
+      if (at <= best) continue;
+      best = at;
+      n.joinId = g.joinId;
+      // döngüde geriye değil ileriye giden giriş izlenmez
+      n.inputs = inputs.filter((r) => Date.parse(r.stop!) < n.stop).map(build);
+    }
+    return n;
+  };
+  const end = build(last);
+  const path: CNode[] = [];
+  for (let n: CNode | undefined = end; n; n = n.inputs[0]) path.unshift(n);
+
+  /** `cut` task'ı hiç sürmeseydi (kuyruk, retry ve yükleme sıfır) zincirin biteceği an; tetikleme payları aynı kalır */
+  const endWithout = (cut: CNode, own: number): number => {
+    const memo = new Map<CNode, number>();
+    const f = (n: CNode): number => {
+      const m = memo.get(n);
+      if (m !== undefined) return m;
+      const base = n.inputs.length ? n.inputs[0].stop : n.begin;
+      const moved = n.inputs.length ? Math.max(...n.inputs.map(f)) : n.begin;
+      const v = moved + (n.stop - base) - (n === cut ? own : 0);
+      memo.set(n, v);
+      return v;
+    };
+    return f(end);
+  };
+  const start = path[0].begin;
+  return {
+    start: new Date(start).toISOString(),
+    stop: last.stop!,
+    durationMs: end.stop - start,
+    steps: path.map((n, i) => {
+      const s = stepOf(n.run, n.head, i ? path[i - 1].run : undefined);
+      const ownMs = s.queueMs + (s.retryMs ?? 0) + s.loadMs;
+      return { ...s, joinId: i ? n.joinId : undefined, ownMs, gainMs: Math.max(0, end.stop - endWithout(n, ownMs)) };
+    }),
+  };
+}
+
+<<<<<<<<<< BUNDLE END: server/src/runs/critical.ts >>>>>>>>>>
+
 <<<<<<<<<< BUNDLE FILE: server/src/runs/flow.ts >>>>>>>>>>
 import { runBegin } from './queue';
 import { attemptOf, findLast } from './retry';
@@ -13220,6 +13667,8 @@ export function incomingGroups(g: FlowGraph): Map<string, Group[]> {
   }
   return out;
 }
+
+export const lastSuccess = (runs: RunRecord[], at: number) => findLast(runs, (r) => r.state === 'success' && !!r.stop && Date.parse(r.stop) <= at);
 
 type Hit = { tid: string; run: RunRecord };
 /** head: retry ise ilk deneme */
@@ -13287,6 +13736,10 @@ function step({ tid, run }: Hit, o: Origin): FlowStep {
   return s;
 }
 
+/** VE beklemesi içermeyen adım: `prev` bu çalışmayı fiilen başlatan (en geç biten) giriş */
+export const stepOf = (run: RunRecord, head?: RunRecord, prev?: RunRecord): FlowStep =>
+  step({ tid: run.taskId, run }, { head, start: 0, root: '', steps: 0, prev: prev && { tid: prev.taskId, run: prev } });
+
 /**
  * Seçilen andan önceki son başarılı yüklemenin toplam akış süresi: zincirin başındaki task'ın başlamasından bu task'ın
  * bitişine kadar. Öncüller geriye doğru izlenir: her tetikleyici grubu için, bu çalışma başlamadan hemen önce
@@ -13296,7 +13749,7 @@ function step({ tid, run }: Hit, o: Origin): FlowStep {
  * path: en erken başlayan kökten bu task'a kadar izlenen adımlar.
  */
 export function flowTiming(taskId: string, at: number, groups: Map<string, Group[]>, runsOf: (id: string) => RunRecord[], limitMin: number, memo: FlowMemo = new Map()): FlowTiming | undefined {
-  const last = findLast(runsOf(taskId), (r) => r.state === 'success' && !!r.stop && Date.parse(r.stop) <= at);
+  const last = lastSuccess(runsOf(taskId), at);
   return last && flowOfRun(last, groups, runsOf, limitMin, memo);
 }
 
@@ -13990,7 +14443,8 @@ export class RunStore {
     return now - this.hotDays * DAY;
   }
 
-  merge(results: QrsExecutionResult[], now = Date.now()): number {
+  /** gone verilmezse results QRS'teki bütün kayıtlardır (bkz. RunBatch) */
+  merge(results: QrsExecutionResult[], now = Date.now(), gone?: string[]): number {
     const add = new Map<string, RunRecord[]>();
     const hotFrom = this.hotStart(now);
     const save = (r: RunRecord) => {
@@ -14010,7 +14464,8 @@ export class RunStore {
       save(r);
     }
     // sürüyor görünen kayıt QRS'te artık yok: kapanışı görülmeden silinmiş
-    if (results.length) for (const r of [...this.hot.runs.values()]) if (!r.stop && r.state === 'running' && !seen.has(r.id)) save(kayip(r, now));
+    const silinen = gone ? gone.map((id) => this.hot.runs.get(id)) : results.length ? [...this.hot.runs.values()].filter((r) => !seen.has(r.id)) : [];
+    for (const r of silinen) if (r && !r.stop && r.state === 'running') save(kayip(r, now));
     if (this.dir) for (const [d, rs] of add) fs.appendFileSync(this.fileOf(d), rs.map((r) => JSON.stringify(r)).join('\n') + '\n');
     for (const [id, r] of this.hot.runs) if (Date.parse(r.start!) < hotFrom) this.hot.delete(id);
     this.updatedAt = new Date(now).toISOString();
@@ -14183,7 +14638,7 @@ describe('API', () => {
       };
     },
     async loadRuns() {
-      return [{ id: 'r1', taskID: 'a', status: 2, startTime: new Date(now - 60_000).toISOString(), stopTime: '1753-01-01T00:00:00.000Z' }];
+      return { results: [{ id: 'r1', taskID: 'a', status: 2, startTime: new Date(now - 60_000).toISOString(), stopTime: '1753-01-01T00:00:00.000Z' }] };
     },
   });
 
@@ -14273,6 +14728,193 @@ describe('API', () => {
 });
 
 <<<<<<<<<< BUNDLE END: server/test/api.e2e.spec.ts >>>>>>>>>>
+
+<<<<<<<<<< BUNDLE FILE: server/test/artimli.spec.ts >>>>>>>>>>
+import type { QrsConfig } from '../src/config';
+import { QrsSource } from '../src/qrs/qrs-source';
+import { RunStore } from '../src/runs/run-store';
+
+const DK = 60_000;
+const YOK = '1753-01-01T00:00:00.000Z';
+const T0 = Date.parse('2026-12-26T06:00:00Z');
+const iso = (dk: number) => new Date(T0 + dk * DK).toISOString();
+
+type Row = Record<string, any> & { id: string };
+
+/** QRS'in kullandığımız davranışı: /full, /full?filter=…, /count */
+class FakeQrs {
+  db: Record<string, Row[]> = { app: [], reloadtask: [], schemaevent: [], compositeevent: [], externalprogramtask: [], tag: [], stream: [], executionresult: [] };
+  log: { uc: string; filtre?: string; satir: number }[] = [];
+  /** filtredeki tarihi bu kadar ileri kaydırır (saat dilimi yanlış yorumu) */
+  kayma = 0;
+  /** filtrede bilinmeyen alan */
+  bilinmeyen?: string;
+
+  readonly get = async (pq: string) => {
+    const [, uc, tur] = /^\/qrs\/(\w+)\/(\w+)/.exec(pq)!;
+    const rows = this.db[uc];
+    if (tur === 'count') return { status: 200, text: JSON.stringify({ value: rows.length }) };
+    const filtre = new URLSearchParams(pq.split('?')[1] ?? '').get('filter') ?? undefined;
+    if (filtre && this.bilinmeyen && filtre.includes(this.bilinmeyen)) return { status: 400, text: 'Bad filter' };
+    const out = filtre ? rows.filter((r) => filtre.split(' or ').some((k) => this.uyar(r, k))) : rows;
+    this.log.push({ uc, filtre, satir: out.length });
+    return { status: 200, text: JSON.stringify(out) };
+  };
+
+  private uyar(r: Row, k: string) {
+    const [alan, op, ...v] = k.split(' ');
+    const deger = v.join(' ').replace(/'/g, '');
+    if (op === 'eq') return r[alan] === deger;
+    const a = Date.parse(r[alan]);
+    const b = Date.parse(deger) + this.kayma;
+    return op === 'gt' ? a > b : a < b;
+  }
+
+  /** son çağrıdan beri filtresiz okunan uçlar */
+  tamlar() {
+    const t = this.log.filter((l) => !l.filtre && !['tag', 'stream', 'externalprogramtask'].includes(l.uc)).map((l) => l.uc);
+    this.log = [];
+    return t.sort();
+  }
+}
+
+const app = (id: string, dk: number, ek = {}) => ({ id, name: id.toUpperCase(), modifiedDate: iso(dk), lastReloadTime: iso(dk - 5), fileSize: 1, ...ek });
+const task = (id: string, dk: number, ek = {}) => ({ id, name: id, enabled: true, app: { id: 'a1', name: 'A1' }, modifiedDate: iso(dk), ...ek });
+const olay = (id: string, dk: number, src: string, hedef: string) => ({ id, name: id, enabled: true, modifiedDate: iso(dk), compositeRules: [{ ruleState: 1, reloadTask: { id: src } }], reloadTask: { id: hedef } });
+const kosu = (id: string, taskID: string, status: number, s: number, e?: number) => ({ id, taskID, status, startTime: iso(s), stopTime: e === undefined ? YOK : iso(e), duration: 0 });
+
+describe('Artımlı QRS okuması', () => {
+  let qrs: FakeQrs;
+  let src: QrsSource;
+  beforeEach(() => {
+    jest.useFakeTimers({ now: T0 });
+    qrs = new FakeQrs();
+    qrs.db.app = [app('a1', -9000), app('a2', -100), app('a3', -5)];
+    qrs.db.reloadtask = [task('t1', -9000), task('t2', -200)];
+    qrs.db.compositeevent = [olay('e1', -200, 't1', 't2')];
+    qrs.db.schemaevent = [{ id: 's1', name: 's1', enabled: true, modifiedDate: iso(-300), reloadTask: { id: 't1' } }];
+    qrs.db.executionresult = [kosu('r1', 't1', 7, -300, -290), kosu('r2', 't2', 7, -30, -20), kosu('r3', 't1', 2, -3)];
+    src = new QrsSource({} as QrsConfig, qrs.get);
+  });
+  afterEach(() => jest.useRealTimers());
+  const ilerle = (dk: number) => jest.setSystemTime(Date.now() + dk * DK);
+
+  it('ilk okumadan sonra yalnız değişenler istenir; sonuç tam okumayla aynıdır', async () => {
+    await src.load();
+    expect(qrs.tamlar()).toEqual(['app', 'compositeevent', 'reloadtask', 'schemaevent']);
+    ilerle(5);
+    Object.assign(qrs.db.app[0], { name: 'Yeni ad', modifiedDate: iso(4) });
+    Object.assign(qrs.db.app[1], { fileSize: 9, lastReloadTime: iso(3) }); // yüklendi, modifiedDate değişmedi
+    qrs.db.app.push(app('a4', 4));
+    const s = await src.load();
+    expect(qrs.log.find((l) => l.uc === 'app')!.satir).toBe(4);
+    expect(qrs.tamlar()).toEqual([]);
+    expect(s.apps).toEqual(qrs.db.app);
+    expect(src.reads.graph.map((r) => [r.endpoint, r.full, r.changed])).toEqual([['app', false, true], ['reloadtask', false, false], ['schemaevent', false, false], ['compositeevent', false, false]]);
+  });
+
+  it('silinen kayıt düşer: yeni kayıt tek tek sorulur, eski kayıt sayıdan anlaşılır', async () => {
+    await src.load();
+    qrs.tamlar();
+    qrs.db.app = qrs.db.app.filter((a) => a.id !== 'a3');
+    expect((await src.load()).apps!.map((a) => a.id)).toEqual(['a1', 'a2']);
+    expect(qrs.tamlar()).toEqual([]);
+    qrs.db.app = [...qrs.db.app.filter((a) => a.id !== 'a1'), app('a5', 1)]; // biri silindi, biri eklendi
+    expect((await src.load()).apps!.map((a) => a.id)).toEqual(['a2', 'a5']);
+    expect(qrs.tamlar()).toEqual(['app']);
+  });
+
+  it('task değişince tetikleyiciler tümüyle okunur (koşul değişikliği olayın tarihine yansımasa da)', async () => {
+    await src.load();
+    qrs.tamlar();
+    qrs.db.reloadtask.push(task('t3', 2));
+    qrs.db.reloadtask[1].modifiedDate = iso(2);
+    qrs.db.compositeevent[0].compositeRules[0].reloadTask.id = 't3';
+    const s = await src.load();
+    expect(qrs.tamlar()).toEqual(['compositeevent', 'schemaevent']);
+    expect(s.compositeEvents[0].compositeRules[0].reloadTask!.id).toBe('t3');
+  });
+
+  it('stream adı değişince ve saatte bir her şey baştan okunur', async () => {
+    const hepsi = ['app', 'compositeevent', 'reloadtask', 'schemaevent'];
+    qrs.db.stream = [{ id: 's', name: 'Eski' }];
+    await src.load();
+    qrs.tamlar();
+    qrs.db.stream[0].name = 'Yeni';
+    await src.load();
+    expect(qrs.tamlar()).toEqual(hepsi);
+    ilerle(50);
+    await src.load();
+    expect(qrs.tamlar()).toEqual([]);
+    ilerle(5);
+    await src.load();
+    expect(qrs.tamlar()).toEqual(hepsi);
+  });
+
+  it('filtre bilinen kayıtları kaçırıyorsa (saat dilimi) fark edilir, veri eksilmez', async () => {
+    qrs.kayma = 180 * DK;
+    await src.load();
+    await src.loadRuns();
+    qrs.tamlar();
+    ilerle(5);
+    qrs.db.app.push(app('a9', 4));
+    qrs.db.executionresult.push(kosu('r9', 't2', 2, 4));
+    for (let i = 0; i < 3; i++) expect((await src.load()).apps).toHaveLength(4);
+    expect(qrs.tamlar().filter((u) => u === 'app')).toHaveLength(3);
+    const b = await src.loadRuns();
+    expect(b.gone).toBeUndefined();
+    expect(b.results).toHaveLength(4);
+  });
+
+  it('lastReloadTime ile süzülemeyen QRS sürümünde modifiedDate kullanılır', async () => {
+    qrs.bilinmeyen = 'lastReloadTime';
+    await src.load();
+    await src.load();
+    qrs.tamlar();
+    await src.load();
+    expect(qrs.log.find((l) => l.uc === 'app')!.filtre).toMatch(/^modifiedDate gt '[^']+'$/);
+    expect(qrs.tamlar()).toEqual([]);
+  });
+
+  it('bir uç hata alırsa sonraki okuma tetikleyici değişikliğini kaçırmaz', async () => {
+    await src.load();
+    qrs.tamlar();
+    qrs.db.reloadtask[1].modifiedDate = iso(2);
+    qrs.db.compositeevent[0].compositeRules[0].ruleState = 2;
+    const get = qrs.get;
+    (src as any).get = async (pq: string) => (pq === '/qrs/compositeevent/full' ? { status: 500, text: '' } : get(pq));
+    await expect(src.load()).rejects.toThrow('HTTP 500');
+    (src as any).get = get;
+    expect((await src.load()).compositeEvents[0].compositeRules[0].ruleState).toBe(2);
+  });
+
+  it('çalışmalar: yeni, biten, hiç başlamayan ve QRS\'in sildiği kayıtlar artımlı okumada da işlenir', async () => {
+    const depo = new RunStore(null, 365, 35, T0);
+    const tam = new RunStore(null, 365, 35, T0);
+    qrs.db.executionresult.push(kosu('acik', 't2', 2, -200)); // kapanışı hiç gelmeden silinecek
+    const oku = async () => {
+      const b = await src.loadRuns();
+      depo.merge(b.results, Date.now(), b.gone);
+      tam.merge(qrs.db.executionresult as never, Date.now());
+      for (const t of ['t1', 't2']) expect(depo.forTask(t)).toEqual(tam.forTask(t));
+      return b;
+    };
+    expect((await oku()).gone).toBeUndefined();
+    ilerle(5);
+    Object.assign(qrs.db.executionresult[2], { status: 7, stopTime: iso(4) });
+    qrs.db.executionresult.push(kosu('r4', 't2', 2, 4), { ...kosu('r5', 't1', 9, 0), startTime: YOK, details: [{ detailCreatedDate: iso(4), message: 'Changing task state to Triggered' }, { detailCreatedDate: iso(4), message: 'Changing task state from Triggered to Skipped' }] } as Row);
+    let b = await oku();
+    expect(b.results.map((r) => r.id).sort()).toEqual(['acik', 'r2', 'r3', 'r4', 'r5']);
+    expect(b.gone).toEqual([]);
+    ilerle(5);
+    qrs.db.executionresult = qrs.db.executionresult.filter((r) => r.id !== 'acik');
+    b = await oku();
+    expect(b.gone).toEqual(['acik']);
+    expect(depo.forTask('t2').find((r) => r.id === 'acik')?.state).not.toBe('running');
+  });
+});
+
+<<<<<<<<<< BUNDLE END: server/test/artimli.spec.ts >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: server/test/build-graph.spec.ts >>>>>>>>>>
 import * as path from 'path';
@@ -14378,6 +15020,70 @@ describe('buildGraph', () => {
 
 <<<<<<<<<< BUNDLE END: server/test/build-graph.spec.ts >>>>>>>>>>
 
+<<<<<<<<<< BUNDLE FILE: server/test/darbogaz.spec.ts >>>>>>>>>>
+import { buildGraph } from '../src/graph/build-graph';
+import type { RunRecord } from '../src/graph/model';
+import { criticalPath } from '../src/runs/critical';
+import { flowOfRun, incomingGroups } from '../src/runs/flow';
+
+const T0 = Date.parse('2026-12-26T02:00:00Z');
+const iso = (dk: number) => new Date(T0 + dk * 60_000).toISOString();
+const rt = (id: string) => ({ id, name: id, enabled: true });
+const ce = (id: string, hedef: string, src: string[]) => ({ id, name: id, enabled: true, timeConstraint: { hours: 5 }, compositeRules: src.map((s) => ({ ruleState: 1, reloadTask: { id: s } })), reloadTask: { id: hedef } });
+const run = (taskId: string, s: number, e: number, ek: Partial<RunRecord> = {}): RunRecord => ({ id: `${taskId}-${s}`, taskId, status: 7, state: 'success', start: iso(s), stop: iso(e), queueMs: 0, ...ek }) as RunRecord;
+
+const kur = (events: ReturnType<typeof ce>[], runs: RunRecord[]) => {
+  const ids = [...new Set(runs.map((r) => r.taskId))];
+  const g = buildGraph({ reloadTasks: ids.map(rt), externalProgramTasks: [], schemaEvents: [], compositeEvents: events });
+  return { groups: incomingGroups(g), runsOf: (id: string) => runs.filter((r) => r.taskId === id) };
+};
+const ozet = (last: RunRecord, k: ReturnType<typeof kur>) => criticalPath(last, k.groups, k.runsOf).steps.map((s) => [s.taskId, s.ownMs / 60_000, s.gainMs / 60_000]);
+
+describe('Darboğaz', () => {
+  // z → a (20 dk) ┐
+  // z → b (50 dk) VE → son (10 dk);  z → c (45 dk) ┘
+  const son = run('son', 60, 70);
+  const runs = [run('z', 0, 10), run('a', 10, 30), run('b', 10, 60), run('c', 10, 55), son];
+  const olaylar = [ce('e1', 'a', ['z']), ce('e2', 'b', ['z']), ce('e3', 'c', ['z']), ce('e4', 'son', ['a', 'b', 'c'])];
+
+  it("VE'de en geç biten girişe gider; kazanç, ikinci en geç kola kadardır", () => {
+    const k = kur(olaylar, runs);
+    expect(ozet(son, k)).toEqual([
+      ['z', 10, 10], // bütün kolların ortak başı: tam kazandırır
+      ['b', 50, 5], // b kısalırsa c belirleyici olur
+      ['son', 10, 10],
+    ]);
+    const c = criticalPath(son, k.groups, k.runsOf);
+    expect(c).toMatchObject({ start: iso(0), stop: iso(70), durationMs: 70 * 60_000 });
+    expect(c.steps.map((s) => s.joinId)).toEqual([undefined, undefined, 'join:e4']);
+    // adımların toplamı akış süresidir
+    expect(flowOfRun(son, k.groups, k.runsOf, 0).durationMs).toBe(c.steps.reduce((n, s) => n + s.ownMs + s.triggerMs!, 0));
+  });
+
+  it('kuyruk ve retry task\'ın süresine girer, tetiklenme gecikmesi girmez', () => {
+    const b1 = run('b', 11, 20, { status: 8, state: 'fail' });
+    const b2 = run('b', 20, 40, { retry: true });
+    const s = run('s', 45, 60, { trigger: iso(40), queueMs: 5 * 60_000 });
+    const k = kur([ce('e1', 'b', ['z']), ce('e2', 's', ['b'])], [run('z', 0, 10), b1, b2, s]);
+    const c = criticalPath(s, k.groups, k.runsOf);
+    expect(c.steps.map((x) => [x.taskId, x.triggerMs! / 60_000, (x.retryMs ?? 0) / 60_000, x.queueMs / 60_000, x.loadMs / 60_000])).toEqual([
+      ['z', 0, 0, 0, 10],
+      ['b', 1, 9, 0, 20],
+      ['s', 0, 0, 5, 15],
+    ]);
+    expect(c.steps.map((x) => x.ownMs / 60_000)).toEqual([10, 29, 20]);
+  });
+
+  it('birden çok tetikleyicide (VEYA) task\'ı fiilen başlatan izlenir; kendi başına çalışan task tek adımdır', () => {
+    const y = run('y', 30, 40);
+    const k = kur([ce('e1', 'y', ['p']), ce('e2', 'y', ['q'])], [run('p', 0, 25), run('q', 5, 30), y]);
+    expect(ozet(y, k).map((x) => x[0])).toEqual(['q', 'y']);
+    expect(ozet(run('p', 0, 25), k)).toEqual([['p', 25, 25]]);
+  });
+});
+
+<<<<<<<<<< BUNDLE END: server/test/darbogaz.spec.ts >>>>>>>>>>
+
 <<<<<<<<<< BUNDLE FILE: server/test/onbellek.spec.ts >>>>>>>>>>
 import { loadConfig } from '../src/config';
 import { nextReadAt, OrtamService } from '../src/ortam/ortam.service';
@@ -14409,7 +15115,7 @@ describe('Sunucu önbelleği', () => {
       },
       async loadRuns() {
         n[o.id].runs++;
-        return [];
+        return { results: [] };
       },
     }));
     svc.onModuleInit();
@@ -14519,7 +15225,7 @@ describe('QrsSource', () => {
     expect(calls).toEqual(['/qrs/executionresult/full']);
   });
 
-  it('dört /full ucunu okur; externalprogramtask 404 ise boş', async () => {
+  it('ilk okuma /full uçlarının tümü; externalprogramtask 404 ise boş', async () => {
     const calls: string[] = [];
     const src = new QrsSource(cfg, async (pq) => {
       calls.push(pq);
@@ -14527,7 +15233,7 @@ describe('QrsSource', () => {
       return { status: 200, text: pq.includes('reloadtask') ? '[{"id":"a","name":"A","enabled":true}]' : '[]' };
     });
     const s = await src.load();
-    expect(calls.sort()).toEqual(['/qrs/app/full', '/qrs/compositeevent/full', '/qrs/externalprogramtask/full', '/qrs/reloadtask/full', '/qrs/schemaevent/full']);
+    expect(calls.sort()).toEqual(['/qrs/app/full', '/qrs/compositeevent/full', '/qrs/externalprogramtask/full', '/qrs/reloadtask/full', '/qrs/schemaevent/full', '/qrs/stream/full', '/qrs/tag/full']);
     expect(s.reloadTasks).toHaveLength(1);
     expect(s.externalProgramTasks).toEqual([]);
   });
@@ -14732,7 +15438,7 @@ describe('çalışma geçmişi', () => {
 
   it('mock kaynak: dün tamamlanmış, bugün kısmen süren koşu', async () => {
     const now = Date.parse('2026-12-22T10:00:00Z');
-    const runs = await new MockSource(fixture, undefined, () => now).loadRuns();
+    const { results: runs } = await new MockSource(fixture, undefined, () => now).loadRuns();
     expect(runs.some((r) => r.status === 2)).toBe(true);
     expect(runs.some((r) => r.status === 8)).toBe(true);
     expect(runs.every((r) => Date.parse(r.startTime!) <= now)).toBe(true);
@@ -14824,7 +15530,7 @@ describe('zincir başı yeniden başlayınca', () => {
     const svc = new OrtamService(cfg, () => ({
       kind: 'mock',
       load: async () => snap({ reloadTasks: [rt('z'), rt('a'), rt('c')], compositeEvents: [ce('e1', 'a', [['z', 1]]), ce('e2', 'c', [['a', 1]])] }),
-      loadRuns: async () => runs,
+      loadRuns: async () => ({ results: runs }),
     }));
     await svc.readNow('p');
     const st = svc.status('p', undefined, ['z', 'a', 'c']).statuses;
@@ -15145,7 +15851,7 @@ describe('task günlüğü', () => {
     const svc = new OrtamService(loadConfig({ cache: { minutes: 0 }, server: { dataDir: dir }, ortamlar: [{ id: 'p', ad: 'P' }] }), () => ({
       kind: 'mock',
       load: async () => ({ reloadTasks: ['z', 'a', 'c'].map(rt), externalProgramTasks: [], schemaEvents: [], compositeEvents: [ce('1', 'a', 'z'), ce('2', 'c', 'a')] }) as never,
-      loadRuns: async () => [res('z1', 'z', 600, 590), res('a1', 'a', 590, 570), res('c1', 'c', 570, 560), res('c0', 'c', 300, 290), res('z2', 'z', 60, 50), res('a2', 'a', 50, 20), res('c2', 'c', 20)] as never,
+      loadRuns: async () => ({ results: [res('z1', 'z', 600, 590), res('a1', 'a', 590, 570), res('c1', 'c', 570, 560), res('c0', 'c', 300, 290), res('z2', 'z', 60, 50), res('a2', 'a', 50, 20), res('c2', 'c', 20)] as never }),
     }));
     await svc.readNow('p');
     const bekle = [[iso(60), 'z', 3], [iso(300), 'c', 1], [iso(600), 'z', 3]];
@@ -15367,7 +16073,7 @@ describe('servis: durum yanıtı', () => {
     const svc = new OrtamService(loadConfig({ cache: { minutes: 0 }, server: { dataDir: '' }, ortamlar: [{ id: 'p', ad: 'P' }] }), () => ({
       kind: 'mock',
       load: async () => ({ reloadTasks: ['z', 'a', 'b', 'c', 'd'].map(rt), externalProgramTasks: [], schemaEvents: [], compositeEvents: [ce('za', 'a', ['z']), ce('zb', 'b', ['z']), ce('v', 'c', ['a', 'b'], 30), ce('cd', 'd', ['c'])] }) as never,
-      loadRuns: async () => runs(dk(now)) as never,
+      loadRuns: async () => ({ results: runs(dk(now)) as never }),
     }));
     await svc.readNow('p');
     return { svc, now };
@@ -15665,7 +16371,7 @@ if (written + skipped === 0) {
 <<<<<<<<<< BUNDLE END: web/package.json >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: web/src/api.ts >>>>>>>>>>
-import type { GraphResponse, RunRecord, StatusResponse } from './core/types';
+import type { CriticalPath, GraphResponse, RunRecord, StatusResponse } from './core/types';
 
 export interface OrtamInfo {
   id: string;
@@ -15708,6 +16414,7 @@ export const fetchGraph = (ortam: string) => call<GraphResponse>('GET', `api/gra
 /** Sunucu önbelleğinin sürümü; yalnız değişince veri yeniden istenir */
 export const fetchVersion = (ortam: string) => call<{ graph: string; runs: string }>('GET', `api/version?${q({ ortam })}`);
 export const fetchStatus = (ortam: string, at?: string) => call<StatusResponse>('GET', `api/status?${q({ ortam, at })}`);
+export const fetchCritical = (ortam: string, taskId: string, at: string) => call<{ path: CriticalPath | null }>('GET', `api/critical?${q({ ortam, taskId, at })}`);
 export const fetchTaskRuns = (ortam: string, taskId: string, tum = false) => call<{ runs: RunRecord[]; more?: boolean }>('GET', `api/runs/task?${q({ ortam, taskId, tum: tum ? '1' : undefined })}`);
 /** taskIds null: görülebilen tüm task'lar */
 export const fetchRunsBetween = (ortam: string, from: string, to: string, taskIds: string[] | null) =>
@@ -15719,14 +16426,16 @@ export const fetchRunsBetween = (ortam: string, from: string, to: string, taskId
 import { ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { fetchGraph, fetchMe, fetchStatus, fetchVersion, LoginRequired, logout, type Me } from './api';
+import { fetchCritical, fetchGraph, fetchMe, fetchStatus, fetchVersion, LoginRequired, logout, type Me } from './api';
+import { CriticalBox } from './components/CriticalBox';
 import { Details } from './components/Details';
 import { EDGE_BLUE, FlowView } from './components/FlowView';
 import { Login } from './components/Login';
 import { RunsPanel } from './components/RunsPanel';
 import { Sidebar } from './components/Sidebar';
+import { criticalTarget, criticalView } from './core/critical';
 import { ago, fmtTime, indexGraph, incompleteWarnings, isOr, joinWarnings, longFlowWarnings, queueWarnings, retryWarnings, subgraph, taskView, type TaskFilter, type ViewMode } from './core/traverse';
-import type { Chain, GraphResponse, GraphWarning, MashupNode, StatusResponse } from './core/types';
+import type { Chain, CriticalPath, GraphResponse, GraphWarning, MashupNode, StatusResponse } from './core/types';
 import { CollapsedStrip, PanelBtns, Splitter, useLayout } from './ui/Layout';
 
 const MODES: { id: ViewMode; label: string; title: string }[] = [
@@ -15819,6 +16528,8 @@ export default function App() {
   if (!me.ortamlar.length) return <div className="empty">Görebileceğiniz bir ortam yok. Yetki için yöneticinize başvurun.</div>;
   return <Main me={me} onLogout={async () => (await logout().catch(() => undefined), setNeedLogin(''))} onSessionLost={() => setNeedLogin('Oturumunuzun süresi doldu, yeniden giriş yapın.')} />;
 }
+
+const readTime = (ms: number) => `${(ms / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} sn`;
 
 /** sunucu önbelleğinin sürümünü yoklama aralığı */
 const VERSION_POLL_MS = 20_000;
@@ -15925,6 +16636,23 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
 
   const sub = useMemo(() => (ix ? subgraph(ix, focus, mode, showDisabled) : undefined), [ix, focus, mode, showDisabled]);
   const visibleTasks = useMemo(() => (!sub || !ix ? [] : focus.length ? sub.nodeIds.filter((id) => ix.tasks.has(id)) : [...ix.tasks.keys()]), [sub, ix, focus]);
+  // darboğaz: görünümdeki akışın süresini belirleyen yol
+  const [critOn, setCritOn] = useState(() => localStorage.getItem('qta.darbogaz') !== '0');
+  useEffect(() => localStorage.setItem('qta.darbogaz', critOn ? '1' : '0'), [critOn]);
+  const critTarget = useMemo(() => (critOn && ix && sub && focus.length ? criticalTarget(ix, sub, focus, mode, status?.statuses ?? {}) : undefined), [critOn, ix, sub, focus, mode, status]);
+  const critFlow = critTarget ? status?.statuses[critTarget]?.flow : undefined;
+  const [crit, setCrit] = useState<{ target: string; path: CriticalPath }>();
+  useEffect(() => {
+    if (!critTarget || !critFlow) return setCrit(undefined);
+    let on = true;
+    fetchCritical(ortam, critTarget, critFlow.stop)
+      .then((r) => on && setCrit(r.path ? { target: critTarget, path: r.path } : undefined))
+      .catch((e) => on && (setCrit(undefined), handle(e)));
+    return () => {
+      on = false;
+    };
+  }, [ortam, critTarget, critFlow?.runId, critFlow?.stop, handle]); // eslint-disable-line react-hooks/exhaustive-deps
+  const critView = useMemo(() => (crit && sub && crit.target === critTarget ? criticalView(sub, crit.path) : undefined), [crit, critTarget, sub]);
   const [allRuns, setAllRuns] = useState(false);
   const runsPanel =
     ix && <RunsPanel ix={ix} ortam={ortam} taskIds={visibleTasks} all={allRuns || !focus.length} at={at} live={!atInput} version={status?.runsUpdatedAt} onSelect={(id) => select(id)} rangeH={rangeH} setRangeH={setRangeH} onScope={setAllRuns} canScope={focus.length > 0} />;
@@ -16013,7 +16741,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
         )}
         <div className="spacer" />
         {resp && (
-          <div className="updated" title={`QRS okuma süresi ${resp.loadMs} ms. ${resp.cacheMinutes ? `Sunucu bütün ortamları ${resp.cacheMinutes} dakikada bir, saatin ${resp.cacheMinutes} dakikalık katlarında kendisi okur.` : 'Sunucu Qlik\'i yalnız açılışta okur.'}${resp.mashupUpdatedAt ? `\nMashup config: ${fmtTime(resp.mashupUpdatedAt)}` : ''}`}>
+          <div className="updated" title={`QRS okuma süresi ${readTime(resp.loadMs)}. ${resp.cacheMinutes ? `Sunucu bütün ortamları ${resp.cacheMinutes} dakikada bir, saatin ${resp.cacheMinutes} dakikalık katlarında kendisi okur.` : 'Sunucu Qlik\'i yalnız açılışta okur.'}${resp.mashupUpdatedAt ? `\nMashup config: ${fmtTime(resp.mashupUpdatedAt)}` : ''}${[...(resp.reads ?? []), ...(status?.runsRead ? [status.runsRead] : [])].map((r) => `\n${r.endpoint}: ${readTime(r.ms)}, ${r.rows} kayıt (${r.full ? 'tümü' : 'yalnız değişenler'})`).join('')}`}>
             <div>
               QRS: <b>{fmtTime(resp.updatedAt)}</b> <span className="muted">({ago(resp.updatedAt, now)}{resp.cacheMinutes ? ` · ${resp.cacheMinutes} dk'da bir` : ''})</span>
             </div>
@@ -16096,6 +16824,9 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                 <label className="chk">
                   <input type="checkbox" checked={showDisabled} onChange={(e) => setShowDisabled(e.target.checked)} /> Pasifleri göster
                 </label>
+                <label className="chk" title="Son başarılı akışta zincirin süresini belirleyen task'ları vurgular">
+                  <input type="checkbox" checked={critOn} onChange={(e) => setCritOn(e.target.checked)} /> Darboğazı göster
+                </label>
                   </>
                 )}
                 <span className="muted small">
@@ -16110,11 +16841,12 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
               <div className="flow">
                 {focus.length ? (
                   <ReactFlowProvider>
-                    <FlowView ix={ix} sub={sub} focus={focus} selected={selected} showDisabled={showDisabled} statuses={statuses} joins={status?.joins ?? {}} at={at} posKey={`qta.konum.${ortam}`} onSelect={select} onFocus={focusTask} fitKey={fitKey} tam={tam === 'canvas'} onTam={() => maximize('canvas')} />
+                    <FlowView ix={ix} sub={sub} focus={focus} selected={selected} showDisabled={showDisabled} statuses={statuses} joins={status?.joins ?? {}} at={at} critical={critView} posKey={`qta.konum.${ortam}`} onSelect={select} onFocus={focusTask} fitKey={fitKey} tam={tam === 'canvas'} onTam={() => maximize('canvas')} />
                   </ReactFlowProvider>
                 ) : (
                   <div className="empty">Akışı görmek için soldan task, zincir, mashup ya da uyarı seçin.</div>
                 )}
+                {focus.length > 0 && crit && critView && <CriticalBox path={crit.path} view={critView} target={crit.target} at={at} name={(id) => ix.tasks.get(id)?.name ?? id} onSelect={select} />}
                 {focus.length > 0 && <div className="legend">
                   <span>
                     <i className="sw st-success" /> başarılı
@@ -16143,6 +16875,11 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                   <span>
                     <i className="ln fail" style={{ borderColor: EDGE_BLUE }} /> hata verince
                   </span>
+                  {critView && (
+                    <span title="Zincirin süresini belirleyen yol: buradaki bir task kısalırsa zincir erken biter">
+                      <i className="ln crit" /> darboğaz
+                    </span>
+                  )}
                   <span>
                     <i className="dot ve" /> VE
                   </span>
@@ -16195,6 +16932,66 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
 }
 
 <<<<<<<<<< BUNDLE END: web/src/App.tsx >>>>>>>>>>
+
+<<<<<<<<<< BUNDLE FILE: web/src/components/CriticalBox.tsx >>>>>>>>>>
+import { useEffect, useState } from 'react';
+import type { CriticalView } from '../core/critical';
+import { fmtShort, formatDuration } from '../core/traverse';
+import type { CriticalPath } from '../core/types';
+
+interface Props {
+  path: CriticalPath;
+  view: CriticalView;
+  target: string;
+  at: number;
+  name: (id: string) => string;
+  onSelect: (id: string) => void;
+}
+
+const SHOWN = 3;
+const OPEN_KEY = 'qta.darbogaz.acik';
+
+/** Tuvalin köşesindeki darboğaz özeti: zinciri en çok kısaltacak adımlar */
+export function CriticalBox({ path, view, target, at, name, onSelect }: Props) {
+  const [open, setOpen] = useState(() => localStorage.getItem(OPEN_KEY) === '1');
+  useEffect(() => localStorage.setItem(OPEN_KEY, open ? '1' : '0'), [open]);
+  const steps = [...path.steps].sort((a, b) => b.gainMs - a.gainMs || b.ownMs - a.ownMs).slice(0, SHOWN);
+  return (
+    <div className="crit-box">
+      <button className="crit-head" onClick={() => setOpen(!open)} title="Süreyi belirleyen yol: her adımda sonraki task'ı fiilen başlatan (VE'de en geç biten) task">
+        {open ? '▾' : '▸'} Darboğaz{steps[0]?.taskId && `: ${name(steps[0].taskId)}`}
+      </button>
+      {open && (
+        <>
+          <div className="small muted">
+            Son başarılı akış {formatDuration(path.durationMs)}: {fmtShort(path.start, at)} başladı, {name(target)} {fmtShort(path.stop, at)} bitti
+          </div>
+          <ol>
+            {steps.map((s) => (
+              <li key={s.runId}>
+                {s.taskId ? (
+                  <button className="link" onClick={() => onSelect(s.taskId)}>
+                    {name(s.taskId)}
+                  </button>
+                ) : (
+                  <span className="muted">yetkiniz dışında bir task</span>
+                )}
+                <div className="small">
+                  {formatDuration(s.ownMs)}
+                  {s.queueMs >= 60_000 && ` (${formatDuration(s.queueMs)} kuyruk)`}
+                  {(s.retryMs ?? 0) >= 60_000 && ` (${formatDuration(s.retryMs)} retry)`} · en çok <b>{formatDuration(s.gainMs) || '0 sn'}</b> kazandırır
+                </div>
+              </li>
+            ))}
+          </ol>
+          {view.outside > 0 && <div className="small muted">{view.outside} adım bu görünümde değil</div>}
+        </>
+      )}
+    </div>
+  );
+}
+
+<<<<<<<<<< BUNDLE END: web/src/components/CriticalBox.tsx >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: web/src/components/Details.tsx >>>>>>>>>>
 import { Fragment, useEffect, useState } from 'react';
@@ -16859,6 +17656,7 @@ export function Details({ ix, id, ortam, status, joins, at, runsVersion, onFocus
 <<<<<<<<<< BUNDLE FILE: web/src/components/FlowView.tsx >>>>>>>>>>
 import { Background, ControlButton, Controls, MarkerType, MiniMap, ReactFlow, type Edge, type Node, type OnNodesChange } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { CriticalView } from '../core/critical';
 import { layeredLayout } from '../core/layout';
 import { isOr, orId, orTarget, triggersOf, type GraphIndex, type SubGraph } from '../core/traverse';
 import type { JoinStatusAt, TaskStatusAt } from '../core/types';
@@ -16873,6 +17671,7 @@ interface Props {
   statuses: Record<string, TaskStatusAt>;
   joins: Record<string, JoinStatusAt>;
   at: number;
+  critical?: CriticalView;
   /** sürüklenen konumların saklandığı anahtar (ortam başına) */
   posKey: string;
   onSelect: (id: string | undefined) => void;
@@ -16886,6 +17685,7 @@ interface Props {
 
 export const EDGE_BLUE = '#3d6fb6';
 const OFF = '#b8bec6';
+export const CRIT = '#d9480f';
 const PURPLE = '#8e44ad';
 
 type Pos = Record<string, { x: number; y: number }>;
@@ -16911,7 +17711,7 @@ export function readPrefs(): CanvasPrefs {
   }
 }
 
-export function FlowView({ ix, sub, focus, selected, showDisabled, statuses, joins, at, posKey, onSelect, onFocus, fitKey, tam, onTam }: Props) {
+export function FlowView({ ix, sub, focus, selected, showDisabled, statuses, joins, at, critical, posKey, onSelect, onFocus, fitKey, tam, onTam }: Props) {
   const [saved, setSaved] = useState<Pos>(() => readPos(posKey));
   const [prefs, setPrefs] = useState<CanvasPrefs>(readPrefs);
   const [menu, setMenu] = useState(false);
@@ -16958,7 +17758,7 @@ export function FlowView({ ix, sub, focus, selected, showDisabled, statuses, joi
           nodes.push({ id: sid, type: 'sched', position: place(sid), data: { labels: sch.map((s) => s.label + (s.enabled ? '' : ' (pasif)')), enabled }, selectable: false });
           edges.push({ id: `es:${id}`, source: sid, target: ors.has(orId(id)) ? orId(id) : id, type: 'default', style: { stroke: enabled ? '#8da2bd' : OFF, strokeDasharray: '2 4' }, selectable: false });
         }
-        nodes.push({ id, type: 'task', position: place(id), data: { task: t, severity: ix.severity.get(id), focus: focus.includes(id), selected: selected === id, status: statuses[id], at } });
+        nodes.push({ id, type: 'task', position: place(id), data: { task: t, severity: ix.severity.get(id), focus: focus.includes(id), selected: selected === id, status: statuses[id], at, critical: critical?.marks.get(id) } });
         continue;
       }
       if (isOr(id)) {
@@ -16976,7 +17776,8 @@ export function FlowView({ ix, sub, focus, selected, showDisabled, statuses, joi
       if (m) nodes.push({ id, type: 'mashup', position: place(id), data: { mashup: m, selected: selected === id, focus: focus.includes(id) } });
     }
     for (const e of sub.edges) {
-      const color = e.kind === 'mashup' ? PURPLE : !e.enabled ? OFF : EDGE_BLUE;
+      const crit = critical?.edges.has(e.id);
+      const color = crit ? CRIT : e.kind === 'mashup' ? PURPLE : !e.enabled ? OFF : EDGE_BLUE;
       edges.push({
         id: e.id,
         source: e.source,
@@ -16985,12 +17786,13 @@ export function FlowView({ ix, sub, focus, selected, showDisabled, statuses, joi
         label: e.kind === 'trigger' && e.state === 'fail' ? 'hata olursa' : undefined,
         labelStyle: { fill: '#c53030', fontSize: 11 },
         labelBgStyle: { fill: '#fff' },
-        markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
-        style: { stroke: color, strokeWidth: e.kind === 'mashup' ? 1.6 : 2, strokeDasharray: e.kind === 'mashup' ? '5 3' : e.state === 'fail' ? '7 4' : !e.enabled ? '2 4' : undefined },
+        markerEnd: { type: MarkerType.ArrowClosed, color, width: crit ? 10 : 16, height: crit ? 10 : 16 },
+        zIndex: crit ? 1 : 0,
+        style: { stroke: color, strokeWidth: crit ? 4 : e.kind === 'mashup' ? 1.6 : 2, strokeDasharray: e.kind === 'mashup' ? '5 3' : e.state === 'fail' ? '7 4' : !e.enabled ? '2 4' : undefined },
       });
     }
     return { nodes, edges };
-  }, [ix, sub, focus, selected, showDisabled, statuses, joins, at, layout, saved, prefs.autoLayout]);
+  }, [ix, sub, focus, selected, showDisabled, statuses, joins, at, critical, layout, saved, prefs.autoLayout]);
 
   const [nodes, setNodes] = useState<Node[]>(base.nodes);
   useEffect(() => setNodes(base.nodes), [base.nodes]);
@@ -17243,6 +18045,7 @@ export const asOptions = (l: string[]): MultiGroup[] => [{ options: l.map((x) =>
 <<<<<<<<<< BUNDLE FILE: web/src/components/nodes.tsx >>>>>>>>>>
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { fmtShort, formatDuration, formatWindow, incompleteOf, queueAt, runView, taskView, totalMs, VIEW_LABEL } from '../core/traverse';
+import type { CriticalMark } from '../core/critical';
 import type { JoinNode, JoinStatusAt, MashupNode, TaskNode, TaskStatusAt } from '../core/types';
 
 export const TASK_W = 260;
@@ -17262,6 +18065,8 @@ export interface TaskData extends Record<string, unknown> {
   status?: TaskStatusAt;
   /** seçilen an (ms) */
   at: number;
+  /** süreyi belirleyen yolda */
+  critical?: CriticalMark;
 }
 export interface JoinData extends Record<string, unknown> {
   join: JoinNode;
@@ -17340,9 +18145,9 @@ function RunLine({ s, at }: { s?: TaskStatusAt; at: number }) {
 }
 
 export function TaskCard({ data }: NodeProps) {
-  const { task: t, severity, focus, selected, status, at } = data as TaskData;
+  const { task: t, severity, focus, selected, status, at, critical: c } = data as TaskData;
   const v = taskView(status, at);
-  const cls = ['qn-task', t.type, `st-${v}`, t.enabled ? '' : 'disabled', focus ? 'focus' : '', selected ? 'selected' : ''].join(' ');
+  const cls = ['qn-task', t.type, `st-${v}`, t.enabled ? '' : 'disabled', focus ? 'focus' : '', selected ? 'selected' : '', c ? 'crit' : '', c?.top ? 'crit-top' : ''].join(' ');
   return (
     <div className={cls} title={`${t.name}${t.app ? `\nApp: ${t.app.name}` : ''}${t.app?.stream ? `\nStream: ${t.app.stream}` : ''}\nDurum: ${VIEW_LABEL[v]}`}>
       <Handle type="target" position={Position.Left} />
@@ -17359,6 +18164,14 @@ export function TaskCard({ data }: NodeProps) {
         )}
         {t.app?.stream ? <span className="qn-stream">{t.app.stream}</span> : t.type === 'reload' ? <span className="qn-stream muted">yayımlanmamış</span> : null}
         {!t.enabled && <span className="qn-badge off">pasif</span>}
+        {c && (
+          <span
+            className={`qn-badge crit ${c.top ? 'top' : ''}`}
+            title={`Süreyi belirleyen yolda: ${formatDuration(c.ownMs)}, toplamın %${c.share}'i (kuyruk ve retry dahil).\n${c.gainMs ? `Kısaltmak zinciri en çok ${formatDuration(c.gainMs)} erken bitirir.` : 'Kısaltmak zinciri erken bitirmez; başka bir kol aynı anda bitiyor.'}`}
+          >
+            ⧗ {formatDuration(c.ownMs)} · %{c.share}
+          </span>
+        )}
         {status?.flow?.tooLong && (
           <span className="qn-badge long" title={`Son başarılı akış ${formatDuration(status.flow.durationMs)} (limit ${formatDuration((status.flow.limitMin ?? 0) * 60_000)})`}>
             ⏱ çok uzun
@@ -17925,6 +18738,68 @@ export function Sidebar({ graph, warnings, ix, focus, filter, setFilter, statuse
 }
 
 <<<<<<<<<< BUNDLE END: web/src/components/Sidebar.tsx >>>>>>>>>>
+
+<<<<<<<<<< BUNDLE FILE: web/src/core/critical.ts >>>>>>>>>>
+import type { GraphIndex, SubGraph, ViewMode } from './traverse';
+import { orId } from './traverse';
+import type { CriticalPath, TaskStatusAt } from './types';
+
+/** bir önceki akış hafta sonundan sonra da aday kalsın */
+const RECENT_MS = 4 * 24 * 3600_000;
+
+/**
+ * Darboğaz hangi task'ın bitişine göre aranır: odaktaki task'a (ya da mashup'ı yükleyen task'a) kadar; zincirin
+ * tümü ya da ardındakiler görünüyorsa görünümde toplam akış süresi en uzun olan task'a kadar. Zincir şu an çalışıyorsa
+ * bugünün yarım akışları kısa kalır, önceki tam akış seçilir; çoktandır çalışmayan task'lar karışmaz.
+ */
+export function criticalTarget(ix: GraphIndex, sub: SubGraph, focus: string[], mode: ViewMode, statuses: Record<string, TaskStatusAt>): string | undefined {
+  const longest = (ids: string[], min: number) => {
+    const all = ids.flatMap((id) => {
+      const f = statuses[id]?.flow;
+      return f && f.steps >= min ? [{ id, ms: f.durationMs, stop: Date.parse(f.stop) }] : [];
+    });
+    const recent = Math.max(...all.map((x) => x.stop)) - RECENT_MS;
+    return all.filter((x) => x.stop >= recent).sort((a, b) => b.ms - a.ms)[0]?.id;
+  };
+  if (focus.length === 1) {
+    const [id] = focus;
+    if (ix.mashups.has(id)) return longest((ix.inc.get(id) ?? []).map((e) => e.source), 1);
+    if ((mode === 'both' || mode === 'up') && (statuses[id]?.flow?.steps ?? 0) > 1) return id;
+  }
+  return longest(sub.nodeIds.filter((id) => ix.tasks.has(id)), 2);
+}
+
+export interface CriticalMark {
+  ownMs: number;
+  /** toplam sürenin yüzdesi */
+  share: number;
+  gainMs: number;
+  /** kısaltılırsa en çok kazandıran adım */
+  top: boolean;
+}
+export interface CriticalView {
+  marks: Map<string, CriticalMark>;
+  edges: Set<string>;
+  /** görünümde olmayan adım sayısı */
+  outside: number;
+}
+
+/** Yolun tuvaldeki karşılığı: kartlar ve aradaki oklar (VE ve VEYA düğümlerinden geçerek) */
+export function criticalView(sub: SubGraph, path: CriticalPath): CriticalView {
+  const inView = new Set(sub.nodeIds);
+  const best = Math.max(...path.steps.map((s) => s.gainMs));
+  const marks = new Map<string, CriticalMark>();
+  const hops = new Set<string>();
+  path.steps.forEach((s, i) => {
+    if (inView.has(s.taskId)) marks.set(s.taskId, { ownMs: s.ownMs, share: path.durationMs ? Math.round((100 * s.ownMs) / path.durationMs) : 0, gainMs: s.gainMs, top: best > 0 && s.gainMs === best });
+    if (!i || !s.taskId) return;
+    const via = [path.steps[i - 1].taskId, ...(s.joinId ? [s.joinId] : []), ...(inView.has(orId(s.taskId)) ? [orId(s.taskId)] : []), s.taskId];
+    for (let k = 1; k < via.length; k++) hops.add(`${via[k - 1]}>${via[k]}`);
+  });
+  return { marks, edges: new Set(sub.edges.filter((e) => hops.has(`${e.source}>${e.target}`)).map((e) => e.id)), outside: path.steps.length - marks.size };
+}
+
+<<<<<<<<<< BUNDLE END: web/src/core/critical.ts >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: web/src/core/layout.ts >>>>>>>>>>
 /**
@@ -18845,6 +19720,18 @@ table.runs.wide td { overflow: hidden; text-overflow: ellipsis; }
   table.runs.wide th.c-node { width: 80px; }
 }
 
+/* darboğaz: süreyi belirleyen yol */
+.qn-task.crit { outline: 2px solid #d9480f; outline-offset: 1px; }
+.qn-task.crit-top { outline-width: 4px; }
+.qn-badge.crit { background: #fff; color: #b93a08; border: 1px solid #d9480f; font-weight: 600; }
+.qn-badge.crit.top { background: #d9480f; color: #fff; }
+.legend .ln.crit { border-color: #d9480f; border-top-width: 4px; }
+.crit-box { position: absolute; top: 10px; left: 10px; z-index: 6; max-width: 300px; background: rgba(255,255,255,.95); border: 1px solid #dde3ea; border-left: 4px solid #d9480f; border-radius: 6px; padding: 6px 10px; }
+.crit-head { border: none; background: none; padding: 0; font-weight: 600; color: #b93a08; }
+.crit-box ol { margin: 6px 0 2px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.crit-head { text-align: left; }
+.crit-box li .link { color: #2f6db5; text-align: left; overflow-wrap: anywhere; }
+
 <<<<<<<<<< BUNDLE END: web/src/styles.css >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: web/src/ui/Layout.tsx >>>>>>>>>>
@@ -18980,6 +19867,46 @@ export function PanelBtns({ side, tam, onCollapse, onTam }: { side: PanelKey; ta
 }
 
 <<<<<<<<<< BUNDLE END: web/src/ui/Layout.tsx >>>>>>>>>>
+
+<<<<<<<<<< BUNDLE FILE: web/test/critical.test.ts >>>>>>>>>>
+import { describe, expect, it } from 'vitest';
+import { buildGraph } from '../../server/src/graph/build-graph';
+import { criticalTarget, criticalView } from '../src/core/critical';
+import { indexGraph, orId, subgraph } from '../src/core/traverse';
+import type { CriticalPath, TaskStatusAt } from '../src/core/types';
+
+const rt = (id: string) => ({ id, name: id, enabled: true, app: { id: `app-${id}`, name: id } });
+const ce = (id: string, target: string, src: string[]) => ({ id, name: id, enabled: true, timeConstraint: { minutes: 90 }, compositeRules: src.map((t) => ({ ruleState: 1, reloadTask: { id: t } })), reloadTask: { id: target } });
+// z → a, z → b; a+b (VE) → c; c ya da x (VEYA) → d
+const ix = indexGraph(buildGraph({ reloadTasks: ['z', 'a', 'b', 'c', 'x', 'd'].map(rt), externalProgramTasks: [], schemaEvents: [], compositeEvents: [ce('e1', 'a', ['z']), ce('e2', 'b', ['z']), ce('e3', 'c', ['a', 'b']), ce('e4', 'd', ['c']), ce('e5', 'd', ['x'])] }));
+const flow = (stop: string, steps: number, dk = steps * 20) => ({ state: 'success', flow: { stop, steps, durationMs: dk * 60_000 } }) as unknown as TaskStatusAt;
+const st = { z: flow('2026-12-26T02:10:00Z', 1), b: flow('2026-12-26T02:40:00Z', 2), c: flow('2026-12-26T03:00:00Z', 3), d: flow('2026-12-26T03:20:00Z', 4), x: flow('2026-12-26T09:00:00Z', 1) };
+
+describe('darboğaz', () => {
+  it('hedef: odaktaki task; zincirde ve "Aşağı"da en uzun akış', () => {
+    const hedef = (f: string, m: 'both' | 'up' | 'down' | 'chain') => criticalTarget(ix, subgraph(ix, [f], m), [f], m, st);
+    expect(hedef('c', 'both')).toBe('c');
+    expect(hedef('c', 'chain')).toBe('d');
+    expect(hedef('b', 'down')).toBe('d');
+    expect(hedef('z', 'both')).toBe('d'); // zincirin başı: kendisi tek adım
+    expect(hedef('a', 'up')).toBeUndefined(); // çalışması yok
+    // zincir yeniden çalışıyor: bugün yalnız b bitti, dünkü tam akış (d) geçerli; haftalar önceki akış değil
+    const sub = subgraph(ix, ['z'], 'chain');
+    expect(criticalTarget(ix, sub, ['z'], 'chain', { ...st, b: flow('2026-12-27T02:40:00Z', 2) })).toBe('d');
+    expect(criticalTarget(ix, sub, ['z'], 'chain', { ...st, d: flow('2026-11-01T03:20:00Z', 4, 900) })).toBe('c');
+  });
+
+  it('kartlar ve oklar VE / VEYA düğümlerinden geçerek işaretlenir', () => {
+    const adim = (taskId: string, dk: number, gainMs: number, joinId?: string) => ({ taskId, runId: taskId, ownMs: dk * 60_000, gainMs, joinId });
+    const path = { durationMs: 70 * 60_000, steps: [adim('z', 10, 5), adim('b', 30, 9), adim('c', 20, 9, 'join:e3'), adim('d', 10, 1)] } as unknown as CriticalPath;
+    const v = criticalView(subgraph(ix, ['c'], 'chain'), path);
+    expect([...v.marks].map(([id, m]) => [id, m.share, m.top])).toEqual([['z', 14, false], ['b', 43, true], ['c', 29, true], ['d', 14, false]]);
+    expect([...v.edges].sort()).toEqual(['e:e2:z', 'e:e3:b', 'e:e3:out', 'e:e4:c', `${orId('d')}:out`].sort());
+    expect(criticalView(subgraph(ix, ['c'], 'up'), path).outside).toBe(1);
+  });
+});
+
+<<<<<<<<<< BUNDLE END: web/test/critical.test.ts >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: web/test/layout.test.ts >>>>>>>>>>
 import { describe, expect, it } from 'vitest';

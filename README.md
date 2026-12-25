@@ -16,6 +16,8 @@ Hatalı / Çalışıyor / Kuyrukta / Retry / Tamamlanmadı / Çok uzun süzgeçl
 **Sürüm 1.4:** VE'nin süresi dolunca bekleyen task'ın "çalışmayacak" görünmesi; "VE beklemesi"nin kuyruktan ayrılması;
 birden çok tetikleyici için VEYA düğümü; Ayrıntı'daki günlükte zincir başlangıcına göre görünüm; eksik kayıtların
 "Durumu bilinmiyor" gösterilmesi; çoklu seçimli süzgeçler; bitişi QRS'ten alınamayan çalışmaların sürüyor görünmemesi.
+**Sürüm 1.5:** zincirin süresini belirleyen task'ların (darboğaz) tuvalde vurgulanması; QRS'ten ilk okumadan sonra
+yalnız değişen kayıtların okunması.
 Kurulum ve güncelleme: [Kurulum ve güncelleme](#kurulum-ve-güncelleme-çalışma-geçmişini-kaybetmeden).
 Sonraki adımlar: mashup kodundan sayfa çıkarma; app içindeki Script Designer akışlarıyla QVD bazında lineage ve etki analizi.
 
@@ -114,6 +116,21 @@ Okunan QRS uçları (yalnız GET):
 | `/qrs/compositeevent/full` | olay tetikleyicileri: koşullar (başarılı/başarısız), AND, zaman penceresi |
 | `/qrs/app/full` | app boyutu (`fileSize`), sahibi, son reload zamanı |
 | `/qrs/executionresult/full` | çalışma sonuçları (durum, başlangıç, bitiş, süre) |
+| `/qrs/tag/full`, `/qrs/stream/full` | ad değişikliğini fark etmek için |
+| `/qrs/<uç>/count` | artımlı okumadan sonra kayıt sayısının denetimi |
+
+**Artımlı okuma.** Açılışta ve sonra saatte bir her şey baştan okunur; aradaki 5 dakikalık okumalarda QRS'e filtre
+verilip yalnız değişenler istenir (`modifiedDate gt '…'`; app'te `lastReloadTime` de; çalışmalarda son bir saatte
+başlayan ya da biten ile bitişi yazılmamış olanlar). Kayıp olmaması için her okumada üç denetim yapılır, biri
+tutmazsa o uç hemen baştan okunur:
+
+- Aralık, eldeki en yeni kaydın tarihinden biraz geriden başlar (10 dk; çalışmalarda 1 saat). O kayıtlar yanıtta yeniden
+  gelmelidir. Gelmiyor ama QRS'te duruyorlarsa filtre o sunucuda güvenilir değildir (ör. saat dilimi): günlüğe uyarı
+  yazılır ve o uç, uygulama yeniden başlayana kadar her seferinde tümüyle okunur.
+- Eldeki kayıt sayısı QRS'in `count` yanıtıyla tutmalıdır (silinenler).
+- Task ya da tetikleyici değiştiyse tetikleyicilerin tümü, tag ya da stream adı değiştiyse her şey baştan okunur.
+
+Okuma süreleri uç uç, sunucu günlüğünde ve üst çubuktaki QRS zamanının ipucunda yazar ("tümü" / "yalnız değişenler").
 
 ## Mashup app'leri
 
@@ -186,6 +203,14 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 
 ![VE süresi doldu](docs/v14-01-ve-suresi.png)
 ![VEYA düğümü](docs/v14-02-veya.png)
+- **Darboğaz:** zincirin süresini belirleyen yol turuncu çerçeve ve kalın okla vurgulanır (araç çubuğundaki **Darboğazı
+  göster**). Son başarılı akışta bitişten geriye gidilir; her adımda sonraki task'ı fiilen başlatan, VE'de **en geç biten**
+  giriş izlenir. Kartta task'ın kendi süresi (kuyruk ve retry dahil) ve toplamdaki payı yazar. Dolu turuncu rozet,
+  kısaltılırsa en çok kazandıracak task'tır. Sol üstteki kutu ilk üçünü "en çok … kazandırır" ile listeler: task hiç sürmeseydi zincir
+  en fazla bu kadar erken biterdi, sonrasında başka bir kol belirleyici olur. Bir task odaktayken ("Yukarı", "İkisi") yol o
+  task'a kadardır; "Tüm zincir" ve "Aşağı"da toplam akışı en uzun olan task'a kadar.
+
+![Darboğaz](docs/v15-01-darbogaz.png)
 - **Kartlar sürüklenebilir;** konumlar tarayıcıda ortam başına saklanır. Tuvalin sağ üstündeki **⚙** menüsü:
   *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
 - **Sol panel (Listeler):** Task (arama, stream/tag/node/kişi filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
@@ -309,6 +334,7 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 | `GET /api/graph?ortam=` | graf (kullanıcının görebildiği kadarı), QRS okuma zamanı, okuma aralığı (dk), mashup okuma zamanı/hatası. gzip + ETag (değişmediyse 304) |
 | `GET /api/version?ortam=` | sunucu önbelleğinin sürümü (sayfa 20 sn'de bir yoklar, yalnız değişince veriyi yeniden ister) |
 | `GET /api/status?ortam=&at=` | seçilen andaki task durumları (`pending` = öncül bekliyor, `blocked` = VE süresi doldu / öncülü çalışmayacak), VE durumları, toplam akış süreleri ve adımları (`at` ISO; yoksa şimdi). Çalışmalar yeniden okunana kadar önbellekten, gzip |
+| `GET /api/critical?ortam=&taskId=&at=` | task'ın `at`'tan önceki son başarılı akışında süreyi belirleyen yol: adım başına kendi süresi (`ownMs`) ve en çok kazanç (`gainMs`) |
 | `GET /api/runs/task?ortam=&taskId=&tum=1` | bir task'ın çalışmaları (`chain`: zincirinin başlangıcı, `missing`: eksik kayıt): son 35 gün (`more`: daha eskisi var); `tum=1` tüm geçmiş |
 | `POST /api/runs/between?ortam=` `{from, to, taskIds}` ya da `{from, to, tum: true}` | çalışmalar listesi (`tum`: görülebilen tüm task'lar), `total` toplam kayıt sayısı |
 | `GET /api/health` | `{ok:true}` |
