@@ -1,7 +1,7 @@
 # qlik-task-akis bundle
 #
 # Geri açmak için: node unbundle.js qlik-task-akis.bundle.txt [hedef-klasör]
-# 84 dosya
+# 83 dosya
 
 <<<<<<<<<< BUNDLE FILE: .gitignore >>>>>>>>>>
 node_modules
@@ -7903,7 +7903,7 @@ Hatalı / Çalışıyor / Kuyrukta / Retry / Tamamlanmadı / Çok uzun süzgeçl
 **Sürüm 1.4:** VE'nin süresi dolunca bekleyen task'ın "çalışmayacak" görünmesi; "VE beklemesi"nin kuyruktan ayrılması;
 birden çok tetikleyici için VEYA düğümü; Ayrıntı'daki günlükte zincir başlangıcına göre görünüm; eksik kayıtların
 "Durumu bilinmiyor" gösterilmesi; çoklu seçimli süzgeçler; bitişi QRS'ten alınamayan çalışmaların sürüyor görünmemesi.
-**Sürüm 1.5:** zincirin süresini belirleyen task'ların (darboğaz) tuvalde vurgulanması; QRS'ten ilk okumadan sonra
+**Sürüm 1.5:** zincirin süresini belirleyen yolun (darboğaz) tuvalde kırmızı oklarla gösterilmesi; QRS'ten ilk okumadan sonra
 yalnız değişen kayıtların okunması.
 Kurulum ve güncelleme: [Kurulum ve güncelleme](#kurulum-ve-güncelleme-çalışma-geçmişini-kaybetmeden).
 Sonraki adımlar: mashup kodundan sayfa çıkarma; app içindeki Script Designer akışlarıyla QVD bazında lineage ve etki analizi.
@@ -8090,16 +8090,14 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 
 ![VE süresi doldu](docs/v14-01-ve-suresi.png)
 ![VEYA düğümü](docs/v14-02-veya.png)
-- **Darboğaz:** zincirin süresini belirleyen yol turuncu çerçeve ve kalın okla vurgulanır (araç çubuğundaki **Darboğazı
-  göster**). Son başarılı akışta bitişten geriye gidilir; her adımda sonraki task'ı fiilen başlatan, VE'de **en geç biten**
-  giriş izlenir. Kartta task'ın kendi süresi (kuyruk ve retry dahil) ve toplamdaki payı yazar. Dolu turuncu rozet,
-  kısaltılırsa en çok kazandıracak task'tır. Sol üstteki kutu ilk üçünü "en çok … kazandırır" ile listeler: task hiç sürmeseydi zincir
-  en fazla bu kadar erken biterdi, sonrasında başka bir kol belirleyici olur. Bir task odaktayken ("Yukarı", "İkisi") yol o
+- **Darboğaz:** zincirin süresini belirleyen yolun okları kırmızı çizilir; tuvalin sağ üstündeki **⚙** menüsünden (**Darboğazı
+  göster**) açılıp kapatılır. Son başarılı akışta bitişten geriye gidilir; her adımda sonraki task'ı fiilen başlatan, VE'de **en
+  geç biten** giriş izlenir: bu yoldaki bir task kısalırsa zincir erken biter. Bir task odaktayken ("Yukarı", "İkisi") yol o
   task'a kadardır; "Tüm zincir" ve "Aşağı"da toplam akışı en uzun olan task'a kadar.
 
 ![Darboğaz](docs/v15-01-darbogaz.png)
 - **Kartlar sürüklenebilir;** konumlar tarayıcıda ortam başına saklanır. Tuvalin sağ üstündeki **⚙** menüsü:
-  *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
+  *Darboğazı göster*, *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
 - **Sol panel (Listeler):** Task (arama, stream/tag/node/kişi filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
   mashup sayısı, "karmaşık yükleme" ve Zena rozetleri), Mashup (anahtar/açıklama/app araması), Uyarı.
   Task, Zincir ve Mashup sekmelerinin üstünde seçilen ana göre **Hatalı / Çalışıyor / Kuyrukta / Retry / Tamamlanmadı / Çok uzun** süzgeçleri vardır
@@ -8221,7 +8219,7 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 | `GET /api/graph?ortam=` | graf (kullanıcının görebildiği kadarı), QRS okuma zamanı, okuma aralığı (dk), mashup okuma zamanı/hatası. gzip + ETag (değişmediyse 304) |
 | `GET /api/version?ortam=` | sunucu önbelleğinin sürümü (sayfa 20 sn'de bir yoklar, yalnız değişince veriyi yeniden ister) |
 | `GET /api/status?ortam=&at=` | seçilen andaki task durumları (`pending` = öncül bekliyor, `blocked` = VE süresi doldu / öncülü çalışmayacak), VE durumları, toplam akış süreleri ve adımları (`at` ISO; yoksa şimdi). Çalışmalar yeniden okunana kadar önbellekten, gzip |
-| `GET /api/critical?ortam=&taskId=&at=` | task'ın `at`'tan önceki son başarılı akışında süreyi belirleyen yol: adım başına kendi süresi (`ownMs`) ve en çok kazanç (`gainMs`) |
+| `GET /api/critical?ortam=&taskId=&at=` | task'ın `at`'tan önceki son başarılı akışında süreyi belirleyen yol (darboğaz) |
 | `GET /api/runs/task?ortam=&taskId=&tum=1` | bir task'ın çalışmaları (`chain`: zincirinin başlangıcı, `missing`: eksik kayıt): son 35 gün (`more`: daha eskisi var); `tum=1` tüm geçmiş |
 | `POST /api/runs/between?ortam=` `{from, to, taskIds}` ya da `{from, to, tum: true}` | çalışmalar listesi (`tum`: görülebilen tüm task'lar), `total` toplam kayıt sayısı |
 | `GET /api/health` | `{ok:true}` |
@@ -12083,10 +12081,6 @@ export interface FlowTiming {
 export interface CriticalStep extends FlowStep {
   /** önceki adımdan bu VE üzerinden geçildi */
   joinId?: string;
-  /** task'ın kendi süresi: kuyruk + önceki denemeler + yükleme */
-  ownMs: number;
-  /** task hiç sürmeseydi zincir en çok bu kadar erken biterdi (sonra başka bir kol belirleyici olur) */
-  gainMs: number;
 }
 
 /** Darboğaz: bitişten geriye, her adımda sonrakini fiilen başlatan task'lar */
@@ -13546,14 +13540,11 @@ import { matchGroup, stepOf, type Group } from './flow';
 import { runBegin } from './queue';
 import { attemptOf } from './retry';
 
-interface CNode {
+interface Link {
   run: RunRecord;
+  /** retry ise ilk deneme */
   head?: RunRecord;
-  /** ilk denemenin başlangıcı */
-  begin: number;
-  stop: number;
-  /** bu çalışmayı başlatan tetikleyicinin girişleri; en geç biten başta */
-  inputs: CNode[];
+  /** önceki adımdan bu VE üzerinden geçildi */
   joinId?: string;
 }
 
@@ -13563,57 +13554,27 @@ interface CNode {
  * (flowOfRun ise en erken başlayan köke gider: toplam süre oradan ölçülür.)
  */
 export function criticalPath(last: RunRecord, groups: Map<string, Group[]>, runsOf: (id: string) => RunRecord[]): CriticalPath {
-  const nodes = new Map<string, CNode>();
-  const build = (run: RunRecord): CNode => {
-    const known = nodes.get(run.id);
-    if (known) return known;
-    const head = attemptOf(run, runsOf)?.head;
-    const begin = runBegin(head ?? run);
-    const n: CNode = { run, head, begin, stop: Date.parse(run.stop!), inputs: [] };
-    nodes.set(run.id, n);
-    let best = -Infinity;
+  const path: Link[] = [];
+  let start = 0;
+  for (let run: RunRecord | undefined = last; run; ) {
+    const head: RunRecord | undefined = attemptOf(run, runsOf)?.head;
+    start = runBegin(head ?? run);
+    const link: Link = { run, head };
+    path.unshift(link);
+    let prev: RunRecord | undefined;
     for (const g of groups.get(run.taskId) ?? []) {
-      const m = matchGroup(g, begin, runsOf);
-      if (!m) continue;
-      const inputs = m.inputs.map((x) => x.run).sort((a, b) => Date.parse(b.stop!) - Date.parse(a.stop!));
-      // birden çok tetikleyici (VEYA) uyuyorsa başlangıca en yakın olanı
-      const at = Date.parse(inputs[0].stop!);
-      if (at <= best) continue;
-      best = at;
-      n.joinId = g.joinId;
-      // döngüde geriye değil ileriye giden giriş izlenmez
-      n.inputs = inputs.filter((r) => Date.parse(r.stop!) < n.stop).map(build);
+      // geriye gidildikçe bitiş hep daha erkendir: döngüde takılmaz
+      for (const { run: r } of matchGroup(g, start, runsOf)?.inputs ?? [])
+        // birden çok tetikleyici (VEYA) uyuyorsa da başlangıca en yakın biten
+        if (r.stop! < run.stop! && (!prev || r.stop! > prev.stop!)) ((prev = r), (link.joinId = g.joinId));
     }
-    return n;
-  };
-  const end = build(last);
-  const path: CNode[] = [];
-  for (let n: CNode | undefined = end; n; n = n.inputs[0]) path.unshift(n);
-
-  /** `cut` task'ı hiç sürmeseydi (kuyruk, retry ve yükleme sıfır) zincirin biteceği an; tetikleme payları aynı kalır */
-  const endWithout = (cut: CNode, own: number): number => {
-    const memo = new Map<CNode, number>();
-    const f = (n: CNode): number => {
-      const m = memo.get(n);
-      if (m !== undefined) return m;
-      const base = n.inputs.length ? n.inputs[0].stop : n.begin;
-      const moved = n.inputs.length ? Math.max(...n.inputs.map(f)) : n.begin;
-      const v = moved + (n.stop - base) - (n === cut ? own : 0);
-      memo.set(n, v);
-      return v;
-    };
-    return f(end);
-  };
-  const start = path[0].begin;
+    run = prev;
+  }
   return {
     start: new Date(start).toISOString(),
     stop: last.stop!,
-    durationMs: end.stop - start,
-    steps: path.map((n, i) => {
-      const s = stepOf(n.run, n.head, i ? path[i - 1].run : undefined);
-      const ownMs = s.queueMs + (s.retryMs ?? 0) + s.loadMs;
-      return { ...s, joinId: i ? n.joinId : undefined, ownMs, gainMs: Math.max(0, end.stop - endWithout(n, ownMs)) };
-    }),
+    durationMs: Date.parse(last.stop!) - start,
+    steps: path.map(({ run, head, joinId }, i) => ({ ...stepOf(run, head, path[i - 1]?.run), joinId })),
   };
 }
 
@@ -15037,7 +14998,7 @@ const kur = (events: ReturnType<typeof ce>[], runs: RunRecord[]) => {
   const g = buildGraph({ reloadTasks: ids.map(rt), externalProgramTasks: [], schemaEvents: [], compositeEvents: events });
   return { groups: incomingGroups(g), runsOf: (id: string) => runs.filter((r) => r.taskId === id) };
 };
-const ozet = (last: RunRecord, k: ReturnType<typeof kur>) => criticalPath(last, k.groups, k.runsOf).steps.map((s) => [s.taskId, s.ownMs / 60_000, s.gainMs / 60_000]);
+const ozet = (last: RunRecord, k: ReturnType<typeof kur>) => criticalPath(last, k.groups, k.runsOf).steps.map((s) => [s.taskId, s.loadMs / 60_000]);
 
 describe('Darboğaz', () => {
   // z → a (20 dk) ┐
@@ -15046,21 +15007,21 @@ describe('Darboğaz', () => {
   const runs = [run('z', 0, 10), run('a', 10, 30), run('b', 10, 60), run('c', 10, 55), son];
   const olaylar = [ce('e1', 'a', ['z']), ce('e2', 'b', ['z']), ce('e3', 'c', ['z']), ce('e4', 'son', ['a', 'b', 'c'])];
 
-  it("VE'de en geç biten girişe gider; kazanç, ikinci en geç kola kadardır", () => {
+  it("VE'de en geç biten girişe gider", () => {
     const k = kur(olaylar, runs);
     expect(ozet(son, k)).toEqual([
-      ['z', 10, 10], // bütün kolların ortak başı: tam kazandırır
-      ['b', 50, 5], // b kısalırsa c belirleyici olur
-      ['son', 10, 10],
+      ['z', 10],
+      ['b', 50],
+      ['son', 10],
     ]);
     const c = criticalPath(son, k.groups, k.runsOf);
     expect(c).toMatchObject({ start: iso(0), stop: iso(70), durationMs: 70 * 60_000 });
     expect(c.steps.map((s) => s.joinId)).toEqual([undefined, undefined, 'join:e4']);
     // adımların toplamı akış süresidir
-    expect(flowOfRun(son, k.groups, k.runsOf, 0).durationMs).toBe(c.steps.reduce((n, s) => n + s.ownMs + s.triggerMs!, 0));
+    expect(flowOfRun(son, k.groups, k.runsOf, 0).durationMs).toBe(c.steps.reduce((n, s) => n + s.triggerMs! + s.queueMs + (s.retryMs ?? 0) + s.loadMs, 0));
   });
 
-  it('kuyruk ve retry task\'ın süresine girer, tetiklenme gecikmesi girmez', () => {
+  it('kuyruk, retry ve tetiklenme gecikmesi ayrı yazılır', () => {
     const b1 = run('b', 11, 20, { status: 8, state: 'fail' });
     const b2 = run('b', 20, 40, { retry: true });
     const s = run('s', 45, 60, { trigger: iso(40), queueMs: 5 * 60_000 });
@@ -15071,14 +15032,13 @@ describe('Darboğaz', () => {
       ['b', 1, 9, 0, 20],
       ['s', 0, 0, 5, 15],
     ]);
-    expect(c.steps.map((x) => x.ownMs / 60_000)).toEqual([10, 29, 20]);
   });
 
   it('birden çok tetikleyicide (VEYA) task\'ı fiilen başlatan izlenir; kendi başına çalışan task tek adımdır', () => {
     const y = run('y', 30, 40);
     const k = kur([ce('e1', 'y', ['p']), ce('e2', 'y', ['q'])], [run('p', 0, 25), run('q', 5, 30), y]);
     expect(ozet(y, k).map((x) => x[0])).toEqual(['q', 'y']);
-    expect(ozet(run('p', 0, 25), k)).toEqual([['p', 25, 25]]);
+    expect(ozet(run('p', 0, 25), k)).toEqual([['p', 25]]);
   });
 });
 
@@ -16427,13 +16387,12 @@ import { ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchCritical, fetchGraph, fetchMe, fetchStatus, fetchVersion, LoginRequired, logout, type Me } from './api';
-import { CriticalBox } from './components/CriticalBox';
 import { Details } from './components/Details';
 import { EDGE_BLUE, FlowView } from './components/FlowView';
 import { Login } from './components/Login';
 import { RunsPanel } from './components/RunsPanel';
 import { Sidebar } from './components/Sidebar';
-import { criticalTarget, criticalView } from './core/critical';
+import { criticalEdges, criticalTarget } from './core/critical';
 import { ago, fmtTime, indexGraph, incompleteWarnings, isOr, joinWarnings, longFlowWarnings, queueWarnings, retryWarnings, subgraph, taskView, type TaskFilter, type ViewMode } from './core/traverse';
 import type { Chain, CriticalPath, GraphResponse, GraphWarning, MashupNode, StatusResponse } from './core/types';
 import { CollapsedStrip, PanelBtns, Splitter, useLayout } from './ui/Layout';
@@ -16652,7 +16611,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
       on = false;
     };
   }, [ortam, critTarget, critFlow?.runId, critFlow?.stop, handle]); // eslint-disable-line react-hooks/exhaustive-deps
-  const critView = useMemo(() => (crit && sub && crit.target === critTarget ? criticalView(sub, crit.path) : undefined), [crit, critTarget, sub]);
+  const critEdges = useMemo(() => (crit && sub && crit.target === critTarget ? criticalEdges(sub, crit.path) : undefined), [crit, critTarget, sub]);
   const [allRuns, setAllRuns] = useState(false);
   const runsPanel =
     ix && <RunsPanel ix={ix} ortam={ortam} taskIds={visibleTasks} all={allRuns || !focus.length} at={at} live={!atInput} version={status?.runsUpdatedAt} onSelect={(id) => select(id)} rangeH={rangeH} setRangeH={setRangeH} onScope={setAllRuns} canScope={focus.length > 0} />;
@@ -16824,9 +16783,6 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                 <label className="chk">
                   <input type="checkbox" checked={showDisabled} onChange={(e) => setShowDisabled(e.target.checked)} /> Pasifleri göster
                 </label>
-                <label className="chk" title="Son başarılı akışta zincirin süresini belirleyen task'ları vurgular">
-                  <input type="checkbox" checked={critOn} onChange={(e) => setCritOn(e.target.checked)} /> Darboğazı göster
-                </label>
                   </>
                 )}
                 <span className="muted small">
@@ -16841,12 +16797,11 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
               <div className="flow">
                 {focus.length ? (
                   <ReactFlowProvider>
-                    <FlowView ix={ix} sub={sub} focus={focus} selected={selected} showDisabled={showDisabled} statuses={statuses} joins={status?.joins ?? {}} at={at} critical={critView} posKey={`qta.konum.${ortam}`} onSelect={select} onFocus={focusTask} fitKey={fitKey} tam={tam === 'canvas'} onTam={() => maximize('canvas')} />
+                    <FlowView ix={ix} sub={sub} focus={focus} selected={selected} showDisabled={showDisabled} statuses={statuses} joins={status?.joins ?? {}} at={at} critical={critEdges} critOn={critOn} onCritOn={setCritOn} posKey={`qta.konum.${ortam}`} onSelect={select} onFocus={focusTask} fitKey={fitKey} tam={tam === 'canvas'} onTam={() => maximize('canvas')} />
                   </ReactFlowProvider>
                 ) : (
                   <div className="empty">Akışı görmek için soldan task, zincir, mashup ya da uyarı seçin.</div>
                 )}
-                {focus.length > 0 && crit && critView && <CriticalBox path={crit.path} view={critView} target={crit.target} at={at} name={(id) => ix.tasks.get(id)?.name ?? id} onSelect={select} />}
                 {focus.length > 0 && <div className="legend">
                   <span>
                     <i className="sw st-success" /> başarılı
@@ -16875,7 +16830,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                   <span>
                     <i className="ln fail" style={{ borderColor: EDGE_BLUE }} /> hata verince
                   </span>
-                  {critView && (
+                  {critEdges && critEdges.size > 0 && (
                     <span title="Zincirin süresini belirleyen yol: buradaki bir task kısalırsa zincir erken biter">
                       <i className="ln crit" /> darboğaz
                     </span>
@@ -16932,66 +16887,6 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
 }
 
 <<<<<<<<<< BUNDLE END: web/src/App.tsx >>>>>>>>>>
-
-<<<<<<<<<< BUNDLE FILE: web/src/components/CriticalBox.tsx >>>>>>>>>>
-import { useEffect, useState } from 'react';
-import type { CriticalView } from '../core/critical';
-import { fmtShort, formatDuration } from '../core/traverse';
-import type { CriticalPath } from '../core/types';
-
-interface Props {
-  path: CriticalPath;
-  view: CriticalView;
-  target: string;
-  at: number;
-  name: (id: string) => string;
-  onSelect: (id: string) => void;
-}
-
-const SHOWN = 3;
-const OPEN_KEY = 'qta.darbogaz.acik';
-
-/** Tuvalin köşesindeki darboğaz özeti: zinciri en çok kısaltacak adımlar */
-export function CriticalBox({ path, view, target, at, name, onSelect }: Props) {
-  const [open, setOpen] = useState(() => localStorage.getItem(OPEN_KEY) === '1');
-  useEffect(() => localStorage.setItem(OPEN_KEY, open ? '1' : '0'), [open]);
-  const steps = [...path.steps].sort((a, b) => b.gainMs - a.gainMs || b.ownMs - a.ownMs).slice(0, SHOWN);
-  return (
-    <div className="crit-box">
-      <button className="crit-head" onClick={() => setOpen(!open)} title="Süreyi belirleyen yol: her adımda sonraki task'ı fiilen başlatan (VE'de en geç biten) task">
-        {open ? '▾' : '▸'} Darboğaz{steps[0]?.taskId && `: ${name(steps[0].taskId)}`}
-      </button>
-      {open && (
-        <>
-          <div className="small muted">
-            Son başarılı akış {formatDuration(path.durationMs)}: {fmtShort(path.start, at)} başladı, {name(target)} {fmtShort(path.stop, at)} bitti
-          </div>
-          <ol>
-            {steps.map((s) => (
-              <li key={s.runId}>
-                {s.taskId ? (
-                  <button className="link" onClick={() => onSelect(s.taskId)}>
-                    {name(s.taskId)}
-                  </button>
-                ) : (
-                  <span className="muted">yetkiniz dışında bir task</span>
-                )}
-                <div className="small">
-                  {formatDuration(s.ownMs)}
-                  {s.queueMs >= 60_000 && ` (${formatDuration(s.queueMs)} kuyruk)`}
-                  {(s.retryMs ?? 0) >= 60_000 && ` (${formatDuration(s.retryMs)} retry)`} · en çok <b>{formatDuration(s.gainMs) || '0 sn'}</b> kazandırır
-                </div>
-              </li>
-            ))}
-          </ol>
-          {view.outside > 0 && <div className="small muted">{view.outside} adım bu görünümde değil</div>}
-        </>
-      )}
-    </div>
-  );
-}
-
-<<<<<<<<<< BUNDLE END: web/src/components/CriticalBox.tsx >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: web/src/components/Details.tsx >>>>>>>>>>
 import { Fragment, useEffect, useState } from 'react';
@@ -17656,7 +17551,6 @@ export function Details({ ix, id, ortam, status, joins, at, runsVersion, onFocus
 <<<<<<<<<< BUNDLE FILE: web/src/components/FlowView.tsx >>>>>>>>>>
 import { Background, ControlButton, Controls, MarkerType, MiniMap, ReactFlow, type Edge, type Node, type OnNodesChange } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { CriticalView } from '../core/critical';
 import { layeredLayout } from '../core/layout';
 import { isOr, orId, orTarget, triggersOf, type GraphIndex, type SubGraph } from '../core/traverse';
 import type { JoinStatusAt, TaskStatusAt } from '../core/types';
@@ -17671,7 +17565,10 @@ interface Props {
   statuses: Record<string, TaskStatusAt>;
   joins: Record<string, JoinStatusAt>;
   at: number;
-  critical?: CriticalView;
+  /** süreyi belirleyen yolun okları */
+  critical?: Set<string>;
+  critOn: boolean;
+  onCritOn: (on: boolean) => void;
   /** sürüklenen konumların saklandığı anahtar (ortam başına) */
   posKey: string;
   onSelect: (id: string | undefined) => void;
@@ -17685,7 +17582,7 @@ interface Props {
 
 export const EDGE_BLUE = '#3d6fb6';
 const OFF = '#b8bec6';
-export const CRIT = '#d9480f';
+const CRIT = '#d92d20';
 const PURPLE = '#8e44ad';
 
 type Pos = Record<string, { x: number; y: number }>;
@@ -17711,7 +17608,7 @@ export function readPrefs(): CanvasPrefs {
   }
 }
 
-export function FlowView({ ix, sub, focus, selected, showDisabled, statuses, joins, at, critical, posKey, onSelect, onFocus, fitKey, tam, onTam }: Props) {
+export function FlowView({ ix, sub, focus, selected, showDisabled, statuses, joins, at, critical, critOn, onCritOn, posKey, onSelect, onFocus, fitKey, tam, onTam }: Props) {
   const [saved, setSaved] = useState<Pos>(() => readPos(posKey));
   const [prefs, setPrefs] = useState<CanvasPrefs>(readPrefs);
   const [menu, setMenu] = useState(false);
@@ -17758,7 +17655,7 @@ export function FlowView({ ix, sub, focus, selected, showDisabled, statuses, joi
           nodes.push({ id: sid, type: 'sched', position: place(sid), data: { labels: sch.map((s) => s.label + (s.enabled ? '' : ' (pasif)')), enabled }, selectable: false });
           edges.push({ id: `es:${id}`, source: sid, target: ors.has(orId(id)) ? orId(id) : id, type: 'default', style: { stroke: enabled ? '#8da2bd' : OFF, strokeDasharray: '2 4' }, selectable: false });
         }
-        nodes.push({ id, type: 'task', position: place(id), data: { task: t, severity: ix.severity.get(id), focus: focus.includes(id), selected: selected === id, status: statuses[id], at, critical: critical?.marks.get(id) } });
+        nodes.push({ id, type: 'task', position: place(id), data: { task: t, severity: ix.severity.get(id), focus: focus.includes(id), selected: selected === id, status: statuses[id], at } });
         continue;
       }
       if (isOr(id)) {
@@ -17776,7 +17673,7 @@ export function FlowView({ ix, sub, focus, selected, showDisabled, statuses, joi
       if (m) nodes.push({ id, type: 'mashup', position: place(id), data: { mashup: m, selected: selected === id, focus: focus.includes(id) } });
     }
     for (const e of sub.edges) {
-      const crit = critical?.edges.has(e.id);
+      const crit = critical?.has(e.id);
       const color = crit ? CRIT : e.kind === 'mashup' ? PURPLE : !e.enabled ? OFF : EDGE_BLUE;
       edges.push({
         id: e.id,
@@ -17863,6 +17760,9 @@ export function FlowView({ ix, sub, focus, selected, showDisabled, statuses, joi
               ⤧ Otomatik düzenle
               <span className="small muted">Bu görünümde elle taşınan kartları otomatik yerleşime döndürür</span>
             </button>
+            <label className="chk" title="Son başarılı akışta zincirin süresini belirleyen yolun oklarını kırmızı çizer">
+              <input type="checkbox" checked={critOn} onChange={(e) => onCritOn(e.target.checked)} /> Darboğazı göster (kırmızı oklar)
+            </label>
             <label className="chk">
               <input type="checkbox" checked={prefs.autoLayout} onChange={(e) => setPrefs({ ...prefs, autoLayout: e.target.checked })} /> Her zaman otomatik yerleşim (taşınan konumlar saklanmaz)
             </label>
@@ -18045,7 +17945,6 @@ export const asOptions = (l: string[]): MultiGroup[] => [{ options: l.map((x) =>
 <<<<<<<<<< BUNDLE FILE: web/src/components/nodes.tsx >>>>>>>>>>
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { fmtShort, formatDuration, formatWindow, incompleteOf, queueAt, runView, taskView, totalMs, VIEW_LABEL } from '../core/traverse';
-import type { CriticalMark } from '../core/critical';
 import type { JoinNode, JoinStatusAt, MashupNode, TaskNode, TaskStatusAt } from '../core/types';
 
 export const TASK_W = 260;
@@ -18065,8 +17964,6 @@ export interface TaskData extends Record<string, unknown> {
   status?: TaskStatusAt;
   /** seçilen an (ms) */
   at: number;
-  /** süreyi belirleyen yolda */
-  critical?: CriticalMark;
 }
 export interface JoinData extends Record<string, unknown> {
   join: JoinNode;
@@ -18145,9 +18042,9 @@ function RunLine({ s, at }: { s?: TaskStatusAt; at: number }) {
 }
 
 export function TaskCard({ data }: NodeProps) {
-  const { task: t, severity, focus, selected, status, at, critical: c } = data as TaskData;
+  const { task: t, severity, focus, selected, status, at } = data as TaskData;
   const v = taskView(status, at);
-  const cls = ['qn-task', t.type, `st-${v}`, t.enabled ? '' : 'disabled', focus ? 'focus' : '', selected ? 'selected' : '', c ? 'crit' : '', c?.top ? 'crit-top' : ''].join(' ');
+  const cls = ['qn-task', t.type, `st-${v}`, t.enabled ? '' : 'disabled', focus ? 'focus' : '', selected ? 'selected' : ''].join(' ');
   return (
     <div className={cls} title={`${t.name}${t.app ? `\nApp: ${t.app.name}` : ''}${t.app?.stream ? `\nStream: ${t.app.stream}` : ''}\nDurum: ${VIEW_LABEL[v]}`}>
       <Handle type="target" position={Position.Left} />
@@ -18164,14 +18061,6 @@ export function TaskCard({ data }: NodeProps) {
         )}
         {t.app?.stream ? <span className="qn-stream">{t.app.stream}</span> : t.type === 'reload' ? <span className="qn-stream muted">yayımlanmamış</span> : null}
         {!t.enabled && <span className="qn-badge off">pasif</span>}
-        {c && (
-          <span
-            className={`qn-badge crit ${c.top ? 'top' : ''}`}
-            title={`Süreyi belirleyen yolda: ${formatDuration(c.ownMs)}, toplamın %${c.share}'i (kuyruk ve retry dahil).\n${c.gainMs ? `Kısaltmak zinciri en çok ${formatDuration(c.gainMs)} erken bitirir.` : 'Kısaltmak zinciri erken bitirmez; başka bir kol aynı anda bitiyor.'}`}
-          >
-            ⧗ {formatDuration(c.ownMs)} · %{c.share}
-          </span>
-        )}
         {status?.flow?.tooLong && (
           <span className="qn-badge long" title={`Son başarılı akış ${formatDuration(status.flow.durationMs)} (limit ${formatDuration((status.flow.limitMin ?? 0) * 60_000)})`}>
             ⏱ çok uzun
@@ -18769,34 +18658,16 @@ export function criticalTarget(ix: GraphIndex, sub: SubGraph, focus: string[], m
   return longest(sub.nodeIds.filter((id) => ix.tasks.has(id)), 2);
 }
 
-export interface CriticalMark {
-  ownMs: number;
-  /** toplam sürenin yüzdesi */
-  share: number;
-  gainMs: number;
-  /** kısaltılırsa en çok kazandıran adım */
-  top: boolean;
-}
-export interface CriticalView {
-  marks: Map<string, CriticalMark>;
-  edges: Set<string>;
-  /** görünümde olmayan adım sayısı */
-  outside: number;
-}
-
-/** Yolun tuvaldeki karşılığı: kartlar ve aradaki oklar (VE ve VEYA düğümlerinden geçerek) */
-export function criticalView(sub: SubGraph, path: CriticalPath): CriticalView {
+/** Yolun tuvaldeki okları (VE ve VEYA düğümlerinden geçerek) */
+export function criticalEdges(sub: SubGraph, path: CriticalPath): Set<string> {
   const inView = new Set(sub.nodeIds);
-  const best = Math.max(...path.steps.map((s) => s.gainMs));
-  const marks = new Map<string, CriticalMark>();
   const hops = new Set<string>();
   path.steps.forEach((s, i) => {
-    if (inView.has(s.taskId)) marks.set(s.taskId, { ownMs: s.ownMs, share: path.durationMs ? Math.round((100 * s.ownMs) / path.durationMs) : 0, gainMs: s.gainMs, top: best > 0 && s.gainMs === best });
     if (!i || !s.taskId) return;
     const via = [path.steps[i - 1].taskId, ...(s.joinId ? [s.joinId] : []), ...(inView.has(orId(s.taskId)) ? [orId(s.taskId)] : []), s.taskId];
     for (let k = 1; k < via.length; k++) hops.add(`${via[k - 1]}>${via[k]}`);
   });
-  return { marks, edges: new Set(sub.edges.filter((e) => hops.has(`${e.source}>${e.target}`)).map((e) => e.id)), outside: path.steps.length - marks.size };
+  return new Set(sub.edges.filter((e) => hops.has(`${e.source}>${e.target}`)).map((e) => e.id));
 }
 
 <<<<<<<<<< BUNDLE END: web/src/core/critical.ts >>>>>>>>>>
@@ -19720,17 +19591,7 @@ table.runs.wide td { overflow: hidden; text-overflow: ellipsis; }
   table.runs.wide th.c-node { width: 80px; }
 }
 
-/* darboğaz: süreyi belirleyen yol */
-.qn-task.crit { outline: 2px solid #d9480f; outline-offset: 1px; }
-.qn-task.crit-top { outline-width: 4px; }
-.qn-badge.crit { background: #fff; color: #b93a08; border: 1px solid #d9480f; font-weight: 600; }
-.qn-badge.crit.top { background: #d9480f; color: #fff; }
-.legend .ln.crit { border-color: #d9480f; border-top-width: 4px; }
-.crit-box { position: absolute; top: 10px; left: 10px; z-index: 6; max-width: 300px; background: rgba(255,255,255,.95); border: 1px solid #dde3ea; border-left: 4px solid #d9480f; border-radius: 6px; padding: 6px 10px; }
-.crit-head { border: none; background: none; padding: 0; font-weight: 600; color: #b93a08; }
-.crit-box ol { margin: 6px 0 2px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
-.crit-head { text-align: left; }
-.crit-box li .link { color: #2f6db5; text-align: left; overflow-wrap: anywhere; }
+.legend .ln.crit { border-color: #d92d20; border-top-width: 4px; }
 
 <<<<<<<<<< BUNDLE END: web/src/styles.css >>>>>>>>>>
 
@@ -19871,7 +19732,7 @@ export function PanelBtns({ side, tam, onCollapse, onTam }: { side: PanelKey; ta
 <<<<<<<<<< BUNDLE FILE: web/test/critical.test.ts >>>>>>>>>>
 import { describe, expect, it } from 'vitest';
 import { buildGraph } from '../../server/src/graph/build-graph';
-import { criticalTarget, criticalView } from '../src/core/critical';
+import { criticalEdges, criticalTarget } from '../src/core/critical';
 import { indexGraph, orId, subgraph } from '../src/core/traverse';
 import type { CriticalPath, TaskStatusAt } from '../src/core/types';
 
@@ -19896,13 +19757,12 @@ describe('darboğaz', () => {
     expect(criticalTarget(ix, sub, ['z'], 'chain', { ...st, d: flow('2026-11-01T03:20:00Z', 4, 900) })).toBe('c');
   });
 
-  it('kartlar ve oklar VE / VEYA düğümlerinden geçerek işaretlenir', () => {
-    const adim = (taskId: string, dk: number, gainMs: number, joinId?: string) => ({ taskId, runId: taskId, ownMs: dk * 60_000, gainMs, joinId });
-    const path = { durationMs: 70 * 60_000, steps: [adim('z', 10, 5), adim('b', 30, 9), adim('c', 20, 9, 'join:e3'), adim('d', 10, 1)] } as unknown as CriticalPath;
-    const v = criticalView(subgraph(ix, ['c'], 'chain'), path);
-    expect([...v.marks].map(([id, m]) => [id, m.share, m.top])).toEqual([['z', 14, false], ['b', 43, true], ['c', 29, true], ['d', 14, false]]);
-    expect([...v.edges].sort()).toEqual(['e:e2:z', 'e:e3:b', 'e:e3:out', 'e:e4:c', `${orId('d')}:out`].sort());
-    expect(criticalView(subgraph(ix, ['c'], 'up'), path).outside).toBe(1);
+  it('oklar VE / VEYA düğümlerinden geçerek işaretlenir; yolda olmayan oklar işaretlenmez', () => {
+    const adim = (taskId: string, joinId?: string) => ({ taskId, runId: taskId, joinId });
+    const path = { steps: [adim('z'), adim('b'), adim('c', 'join:e3'), adim('d')] } as unknown as CriticalPath;
+    const oklar = (m: 'chain' | 'up') => [...criticalEdges(subgraph(ix, ['c'], m), path)].sort();
+    expect(oklar('chain')).toEqual(['e:e2:z', 'e:e3:b', 'e:e3:out', 'e:e4:c', `${orId('d')}:out`].sort());
+    expect(oklar('up')).toEqual(['e:e2:z', 'e:e3:b', 'e:e3:out']);
   });
 });
 
