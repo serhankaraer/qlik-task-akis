@@ -15,7 +15,7 @@ Hatalı / Çalışıyor / Kuyrukta / Retry / Tamamlanmadı / Çok uzun süzgeçl
 çalışma geçmişi günlük dosyalarda (365 gün, bellekte yalnız son 35 gün); sıkıştırılmış ve önbellekli API yanıtları.
 **Sürüm 1.4:** VE'nin süresi dolunca bekleyen task'ın "çalışmayacak" görünmesi; "VE beklemesi"nin kuyruktan ayrılması;
 birden çok tetikleyici için VEYA düğümü; Ayrıntı'daki günlükte zincir başlangıcına göre görünüm; eksik kayıtların
-"Durumu bilinmiyor" gösterilmesi; bitişi QRS'ten alınamayan çalışmaların sürüyor görünmemesi.
+"Durumu bilinmiyor" gösterilmesi; çoklu seçimli süzgeçler; bitişi QRS'ten alınamayan çalışmaların sürüyor görünmemesi.
 Kurulum ve güncelleme: [Kurulum ve güncelleme](#kurulum-ve-güncelleme-çalışma-geçmişini-kaybetmeden).
 Sonraki adımlar: mashup kodundan sayfa çıkarma; app içindeki Script Designer akışlarıyla QVD bazında lineage ve etki analizi.
 
@@ -187,11 +187,14 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 ![VEYA düğümü](docs/v14-02-veya.png)
 - **Kartlar sürüklenebilir;** konumlar tarayıcıda ortam başına saklanır. Tuvalin sağ üstündeki **⚙** menüsü:
   *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
-- **Sol panel (Listeler):** Task (arama, stream/tag/node/kişi/tür filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
+- **Sol panel (Listeler):** Task (arama, stream/tag/node/kişi filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
   mashup sayısı, "karmaşık yükleme" ve Zena rozetleri), Mashup (anahtar/açıklama/app araması), Uyarı.
   Task, Zincir ve Mashup sekmelerinin üstünde seçilen ana göre **Hatalı / Çalışıyor / Kuyrukta / Retry / Tamamlanmadı / Çok uzun** süzgeçleri vardır
   (sayılarıyla): zincir, içindeki herhangi bir task uyuyorsa; mashup app, yükleyen task'lardan biri uyuyorsa listelenir.
   "Çok uzun": son başarılı akışı `flowLimitMinutes`'ı geçenler.
+- **Açılır süzgeçler** (solda stream, tag, node, kişi; günlükte node, kişi) birden çok seçime izin verir: aynı süzgeçte
+  seçilenlerden **herhangi birine**, farklı süzgeçlerin **hepsine** uyanlar listelenir. Seçenek çoksa listenin üstünde
+  arama kutusu çıkar.
 - **Node süzgeci** seçilen ana göre task'ın son (ya da süren) çalışmasının node'una bakar. **Kişi süzgeci** iki
   gruptur: task'ı son değiştiren, app sahibi.
 - **Öncül bekliyor** ile **Scheduler kuyruğunda** ayrıdır. Öncül bekliyor (beyaz, kesikli): zincir yeniden başladı ama

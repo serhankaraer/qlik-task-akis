@@ -1,7 +1,7 @@
 # qlik-task-akis bundle
 #
 # Geri açmak için: node unbundle.js qlik-task-akis.bundle.txt [hedef-klasör]
-# 74 dosya
+# 75 dosya
 
 <<<<<<<<<< BUNDLE FILE: .gitignore >>>>>>>>>>
 node_modules
@@ -7902,7 +7902,7 @@ Hatalı / Çalışıyor / Kuyrukta / Retry / Tamamlanmadı / Çok uzun süzgeçl
 çalışma geçmişi günlük dosyalarda (365 gün, bellekte yalnız son 35 gün); sıkıştırılmış ve önbellekli API yanıtları.
 **Sürüm 1.4:** VE'nin süresi dolunca bekleyen task'ın "çalışmayacak" görünmesi; "VE beklemesi"nin kuyruktan ayrılması;
 birden çok tetikleyici için VEYA düğümü; Ayrıntı'daki günlükte zincir başlangıcına göre görünüm; eksik kayıtların
-"Durumu bilinmiyor" gösterilmesi; bitişi QRS'ten alınamayan çalışmaların sürüyor görünmemesi.
+"Durumu bilinmiyor" gösterilmesi; çoklu seçimli süzgeçler; bitişi QRS'ten alınamayan çalışmaların sürüyor görünmemesi.
 Kurulum ve güncelleme: [Kurulum ve güncelleme](#kurulum-ve-güncelleme-çalışma-geçmişini-kaybetmeden).
 Sonraki adımlar: mashup kodundan sayfa çıkarma; app içindeki Script Designer akışlarıyla QVD bazında lineage ve etki analizi.
 
@@ -8074,11 +8074,14 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 ![VEYA düğümü](docs/v14-02-veya.png)
 - **Kartlar sürüklenebilir;** konumlar tarayıcıda ortam başına saklanır. Tuvalin sağ üstündeki **⚙** menüsü:
   *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
-- **Sol panel (Listeler):** Task (arama, stream/tag/node/kişi/tür filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
+- **Sol panel (Listeler):** Task (arama, stream/tag/node/kişi filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
   mashup sayısı, "karmaşık yükleme" ve Zena rozetleri), Mashup (anahtar/açıklama/app araması), Uyarı.
   Task, Zincir ve Mashup sekmelerinin üstünde seçilen ana göre **Hatalı / Çalışıyor / Kuyrukta / Retry / Tamamlanmadı / Çok uzun** süzgeçleri vardır
   (sayılarıyla): zincir, içindeki herhangi bir task uyuyorsa; mashup app, yükleyen task'lardan biri uyuyorsa listelenir.
   "Çok uzun": son başarılı akışı `flowLimitMinutes`'ı geçenler.
+- **Açılır süzgeçler** (solda stream, tag, node, kişi; günlükte node, kişi) birden çok seçime izin verir: aynı süzgeçte
+  seçilenlerden **herhangi birine**, farklı süzgeçlerin **hepsine** uyanlar listelenir. Seçenek çoksa listenin üstünde
+  arama kutusu çıkar.
 - **Node süzgeci** seçilen ana göre task'ın son (ya da süren) çalışmasının node'una bakar. **Kişi süzgeci** iki
   gruptur: task'ı son değiştiren, app sahibi.
 - **Öncül bekliyor** ile **Scheduler kuyruğunda** ayrıdır. Öncül bekliyor (beyaz, kesikli): zincir yeniden başladı ama
@@ -15685,7 +15688,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
   const [mode, setMode] = useState<ViewMode>(init.mode ?? 'both');
   const [showDisabled, setShowDisabled] = useState(true);
   const [selected, setSelected] = useState<string>();
-  const [filter, setFilter] = useState<TaskFilter>({ q: '', stream: '', tag: '', showDisabled: true, type: '', node: '', person: '' });
+  const [filter, setFilter] = useState<TaskFilter>({ q: '', streams: [], tags: [], showDisabled: true, nodes: [], persons: [] });
   const [rangeH, setRangeH] = useState(24);
   const { lay, toggle, open, maximize, resize } = useLayout();
 
@@ -16017,7 +16020,6 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
             <div className="sp-tabs">
               <button className="sp-tab on" onClick={() => B.col && toggle('bottom')} title={B.col ? 'Paneli aç' : undefined}>
                 Çalışma günlüğü
-                {counts.running > 0 && <span className="side-strip-badge">{counts.running} çalışıyor</span>}
               </button>
               <div className="spacer" />
               <button className="pbtn" onClick={() => maximize('bottom')} title={tam === 'bottom' ? 'Tam ekrandan çık (Esc)' : 'Tam ekran'}>
@@ -16969,6 +16971,120 @@ export function Login({ mode, onDone, message }: { mode: string; onDone: () => v
 
 <<<<<<<<<< BUNDLE END: web/src/components/Login.tsx >>>>>>>>>>
 
+<<<<<<<<<< BUNDLE FILE: web/src/components/MultiSelect.tsx >>>>>>>>>>
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { norm } from '../core/traverse';
+
+export interface MultiGroup {
+  label?: string;
+  options: { value: string; label: string }[];
+}
+
+interface Props {
+  /** seçim yokken görünen metin: "Tüm stream'ler" */
+  all: string;
+  groups: MultiGroup[];
+  value: string[];
+  onChange: (v: string[]) => void;
+  title?: string;
+}
+
+/** Bu kadar seçenekten sonra listenin üstünde arama kutusu çıkar */
+const ARAMA_ESIGI = 8;
+const EN_AZ = 220;
+
+/** Birden çok seçime izin veren açılır süzgeç; seçilenlerden herhangi birine uyanlar listelenir */
+export function MultiSelect({ all, groups, value, onChange, title }: Props) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [pos, setPos] = useState<React.CSSProperties>();
+  const btn = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+
+  const options = groups.flatMap((g) => g.options);
+  // seçili ama artık listede olmayan (ör. node'u seçilen anda çalışmıyor): kaldırılabilsin diye gösterilir
+  const eksik = value.filter((v) => !options.some((o) => o.value === v)).map((v) => ({ value: v, label: v.replace(/^[ds]:/, '') }));
+  const shown = (eksik.length ? [{ label: 'Şu an listede olmayan', options: eksik }, ...groups] : groups)
+    .map((g) => ({ ...g, options: g.options.filter((o) => norm(o.label).includes(norm(q.trim()))) }))
+    .filter((g) => g.options.length);
+  const labelOf = (v: string) => [...options, ...eksik].find((o) => o.value === v)!.label;
+
+  const close = () => (setOpen(false), setQ(''));
+  // panellerin taşma sınırına takılmasın diye body'ye çizilir; altta yer yoksa yukarı açılır
+  useLayoutEffect(() => {
+    if (!open) return;
+    const r = btn.current!.getBoundingClientRect();
+    const alt = window.innerHeight - r.bottom - 8;
+    const ust = r.top - 8;
+    const yukari = alt < 260 && ust > alt;
+    const width = Math.max(EN_AZ, r.width);
+    setPos({ width, left: Math.max(4, Math.min(r.left, window.innerWidth - width - 8)), maxHeight: Math.min(340, yukari ? ust : alt), ...(yukari ? { bottom: window.innerHeight - r.top + 2 } : { top: r.bottom + 2 }) });
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!pop.current?.contains(t) && !btn.current?.contains(t)) close();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation(); // tam ekran paneli kapatmasın
+      close();
+      btn.current?.focus();
+    };
+    document.addEventListener('mousedown', down, true);
+    window.addEventListener('keydown', key, true);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('mousedown', down, true);
+      window.removeEventListener('keydown', key, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
+
+  const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
+  const text = !value.length ? all : value.length === 1 ? labelOf(value[0]) : `${labelOf(value[0])} +${value.length - 1}`;
+  return (
+    <>
+      <button ref={btn} type="button" className={`msel ${value.length ? 'on' : ''}`} aria-haspopup="true" aria-expanded={open} title={value.length ? value.map(labelOf).join('\n') : title} onClick={() => (open ? close() : setOpen(true))}>
+        <span>{text}</span>
+        <i>▾</i>
+      </button>
+      {open &&
+        createPortal(
+          <div ref={pop} className="msel-pop" style={pos} role="group" aria-label={all}>
+            <div className="msel-head">
+              {options.length > ARAMA_ESIGI ? <input type="search" autoFocus placeholder="Ara…" value={q} onChange={(e) => setQ(e.target.value)} /> : <span className="muted small">{value.length ? `${value.length} seçili` : all}</span>}
+              <button type="button" className="link small" disabled={!value.length} onClick={() => onChange([])}>
+                temizle
+              </button>
+            </div>
+            <div className="msel-list">
+              {shown.map((g, i) => (
+                <div key={g.label ?? i}>
+                  {g.label && <div className="msel-group">{g.label}</div>}
+                  {g.options.map((o) => (
+                    <label key={o.value} title={o.label}>
+                      <input type="checkbox" checked={value.includes(o.value)} onChange={() => toggle(o.value)} />
+                      <span>{o.label}</span>
+                    </label>
+                  ))}
+                </div>
+              ))}
+              {!shown.length && <div className="muted small pad">Seçenek yok</div>}
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
+export const asOptions = (l: string[]): MultiGroup[] => [{ options: l.map((x) => ({ value: x, label: x })) }];
+
+<<<<<<<<<< BUNDLE END: web/src/components/MultiSelect.tsx >>>>>>>>>>
+
 <<<<<<<<<< BUNDLE FILE: web/src/components/nodes.tsx >>>>>>>>>>
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { fmtShort, formatDuration, formatWindow, incompleteOf, queueAt, runView, taskView, totalMs, VIEW_LABEL } from '../core/traverse';
@@ -17172,24 +17288,12 @@ export const nodeTypes = { task: TaskCard, join: JoinDot, or: OrDot, sched: Sche
 import { useMemo } from 'react';
 import { people } from '../core/traverse';
 import type { TaskNode } from '../core/types';
+import { MultiSelect } from './MultiSelect';
 
 /** Task'ı son değiştiren / app sahibi seçimi */
-export function PersonSelect({ tasks, value, onChange }: { tasks: Iterable<TaskNode>; value: string; onChange: (v: string) => void }) {
-  const groups = useMemo(() => people(tasks), [tasks]);
-  return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} title="Task'ı son değiştiren ya da app sahibi">
-      <option value="">Tüm kişiler</option>
-      {groups.map((g) => (
-        <optgroup key={g.key} label={g.label}>
-          {g.users.map((u) => (
-            <option key={u} value={g.key + u}>
-              {u}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
-  );
+export function PersonSelect({ tasks, value, onChange }: { tasks: Iterable<TaskNode>; value: string[]; onChange: (v: string[]) => void }) {
+  const groups = useMemo(() => people(tasks).map((g) => ({ label: g.label, options: g.users.map((u) => ({ value: g.key + u, label: u })) })), [tasks]);
+  return <MultiSelect all="Tüm kişiler" title="Task'ı son değiştiren ya da app sahibi" groups={groups} value={value} onChange={onChange} />;
 }
 
 <<<<<<<<<< BUNDLE END: web/src/components/PersonSelect.tsx >>>>>>>>>>
@@ -17216,6 +17320,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchRunsBetween } from '../api';
 import { fmtShort, formatDuration, loadMs, matchPerson, norm, incompleteOf, runView, totalMs, VIEW_LABEL, type GraphIndex } from '../core/traverse';
 import type { RunRecord } from '../core/types';
+import { asOptions, MultiSelect } from './MultiSelect';
 import { PersonSelect } from './PersonSelect';
 import { QueueCell } from './QueueCell';
 
@@ -17254,8 +17359,8 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
   const [err, setErr] = useState<string>();
   const [only, setOnly] = useState<Durum[]>([]);
   const [q, setQ] = useState('');
-  const [node, setNode] = useState('');
-  const [person, setPerson] = useState('');
+  const [node, setNode] = useState<string[]>([]);
+  const [person, setPerson] = useState<string[]>([]);
   const [limit, setLimit] = useState(PAGE);
   const ids = useMemo(() => (all ? '*' : taskIds.slice().sort().join(',')), [taskIds, all]);
   // "şimdi" modunda yalnız çalışmalar yeniden okununca, geçmiş bir anda o an değişince yeniden istenir
@@ -17282,7 +17387,7 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
     const words = norm(q).split(/\s+/).filter(Boolean);
     return (runs ?? []).filter((r) => {
       if (only.length && !uyar(r)) return false;
-      if (node && r.node !== node) return false;
+      if (node.length && !node.includes(r.node ?? '')) return false;
       const t = ix.tasks.get(r.taskId);
       if (!matchPerson(t, person)) return false;
       return !words.length || words.every((w) => norm(`${t?.name ?? r.taskId} ${t?.app?.name ?? ''}`).includes(w));
@@ -17313,12 +17418,7 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
           </button>
         ))}
         <input type="search" placeholder="Task ya da app ara…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={node} onChange={(e) => setNode(e.target.value)}>
-          <option value="">Tüm node'lar</option>
-          {nodes.map((n) => (
-            <option key={n}>{n}</option>
-          ))}
-        </select>
+        <MultiSelect all="Tüm node'lar" groups={asOptions(nodes)} value={node} onChange={setNode} />
         <PersonSelect tasks={tasks} value={person} onChange={setPerson} />
         <span className="muted small">
           {shown.length} çalışma · {all ? 'tüm ortam' : `görünümdeki ${taskIds.length} task`}
@@ -17399,6 +17499,7 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
 <<<<<<<<<< BUNDLE FILE: web/src/components/Sidebar.tsx >>>>>>>>>>
 import { useEffect, useMemo, useState } from 'react';
 import { retryRun, taskView, filterTasks, groupWarnings, norm, type GraphIndex, type TaskFilter } from '../core/traverse';
+import { asOptions, MultiSelect } from './MultiSelect';
 import { PersonSelect } from './PersonSelect';
 import type { Chain, FlowGraph, GraphWarning, MashupNode, TaskStatusAt } from '../core/types';
 
@@ -17464,7 +17565,7 @@ export function Sidebar({ graph, warnings, ix, focus, filter, setFilter, statuse
   const any = (ids: string[], f: StateFilter) => ids.some((id) => matchState(statuses[id], f, at));
   const nodeOf = (id: string) => (statuses[id]?.running ?? statuses[id]?.last)?.node;
   const nodes = useMemo(() => [...new Set(Object.keys(statuses).map(nodeOf))].filter((n): n is string => !!n).sort(), [statuses]); // eslint-disable-line react-hooks/exhaustive-deps
-  const base = useMemo(() => filterTasks(graph.tasks, filter).filter((t) => !filter.node || nodeOf(t.id) === filter.node), [graph, filter, filter.node ? statuses : null]); // eslint-disable-line react-hooks/exhaustive-deps
+  const base = useMemo(() => filterTasks(graph.tasks, filter).filter((t) => !filter.nodes.length || filter.nodes.includes(nodeOf(t.id) ?? '')), [graph, filter, filter.nodes.length ? statuses : null]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = useMemo(() => (sf ? base.filter((t) => matchState(statuses[t.id], sf, at)) : base), [base, sf, statuses, at]);
   const chains = useMemo(() => (sf ? graph.chains.filter((c) => any(c.taskIds, sf)) : graph.chains), [graph, sf, statuses]); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = useMemo(() => groupWarnings(warnings), [warnings]);
@@ -17537,36 +17638,14 @@ export function Sidebar({ graph, warnings, ix, focus, filter, setFilter, statuse
           <div className="filters">
             <input type="search" placeholder="Task, app adı ya da id ara…" value={filter.q} onChange={(e) => setFilter({ ...filter, q: e.target.value })} autoFocus />
             <div className="row">
-              <select value={filter.stream} onChange={(e) => setFilter({ ...filter, stream: e.target.value })}>
-                <option value="">Tüm stream'ler</option>
-                {graph.streams.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-              <select value={filter.tag} onChange={(e) => setFilter({ ...filter, tag: e.target.value })}>
-                <option value="">Tüm tag'ler</option>
-                {graph.tags.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
+              <MultiSelect all="Tüm stream'ler" groups={asOptions(graph.streams)} value={filter.streams} onChange={(streams) => setFilter({ ...filter, streams })} />
+              <MultiSelect all="Tüm tag'ler" groups={asOptions(graph.tags)} value={filter.tags} onChange={(tags) => setFilter({ ...filter, tags })} />
             </div>
             <div className="row">
-              <select value={filter.node ?? ''} onChange={(e) => setFilter({ ...filter, node: e.target.value })} title="Seçilen ana göre son çalışmanın node'u">
-                <option value="">Tüm node'lar</option>
-                {nodes.map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-              <PersonSelect tasks={graph.tasks} value={filter.person ?? ''} onChange={(person) => setFilter({ ...filter, person })} />
+              <MultiSelect all="Tüm node'lar" title="Seçilen ana göre son çalışmanın node'u" groups={asOptions(nodes)} value={filter.nodes} onChange={(x) => setFilter({ ...filter, nodes: x })} />
+              <PersonSelect tasks={graph.tasks} value={filter.persons} onChange={(persons) => setFilter({ ...filter, persons })} />
             </div>
-            <div className="row">
-              <select value={filter.type ?? ''} onChange={(e) => setFilter({ ...filter, type: e.target.value as TaskFilter['type'] })}>
-                <option value="">Tüm türler</option>
-                <option value="reload">Reload task</option>
-                <option value="external">Harici program</option>
-              </select>
-              <span className="muted small">{list.length} sonuç</span>
-            </div>
+            <span className="muted small">{list.length} sonuç</span>
           </div>
           <ul className="list" onScroll={onScroll}>
             {shown.map((t) => {
@@ -17977,25 +18056,20 @@ export function norm(s: string): string {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
+/** Süzgeçler çoklu seçimdir: boş liste hepsi demektir, doluysa seçilenlerden herhangi birine uyan task'lar kalır */
 export interface TaskFilter {
   q: string;
-  stream: string;
-  tag: string;
+  streams: string[];
+  tags: string[];
   showDisabled: boolean;
-  type?: '' | 'reload' | 'external';
   /** seçilen andaki son (ya da süren) çalışmanın node'u; durumlara bağlı olduğu için ayrı süzülür */
-  node?: string;
+  nodes: string[];
   /** kişi süzgeci: bkz. matchPerson */
-  person?: string;
+  persons: string[];
 }
 
-/** Kişi süzgeci değeri: 'd:' son değiştiren, 's:' app sahibi + kullanıcı */
-export function matchPerson(t: TaskNode | undefined, person?: string): boolean {
-  if (!person) return true;
-  const user = person.slice(2);
-  if (person.startsWith('d:')) return t?.modifiedBy === user;
-  return t?.app?.owner === user;
-}
+/** Kişi süzgeci değerleri: 'd:' son değiştiren, 's:' app sahibi + kullanıcı; herhangi biri uymalı */
+export const matchPerson = (t: TaskNode | undefined, persons: string[]): boolean => !persons.length || persons.some((p) => (p.startsWith('d:') ? t?.modifiedBy : t?.app?.owner) === p.slice(2));
 
 export function people(tasks: Iterable<TaskNode>): { label: string; key: string; users: string[] }[] {
   const m = new Set<string>();
@@ -18015,10 +18089,9 @@ export function filterTasks(tasks: TaskNode[], f: TaskFilter): TaskNode[] {
   const words = norm(f.q).split(/\s+/).filter(Boolean);
   return tasks.filter((t) => {
     if (!f.showDisabled && !t.enabled) return false;
-    if (f.stream && t.app?.stream !== f.stream) return false;
-    if (f.tag && !t.tags.includes(f.tag)) return false;
-    if (f.type && t.type !== f.type) return false;
-    if (!matchPerson(t, f.person)) return false;
+    if (f.streams.length && !f.streams.includes(t.app?.stream ?? '')) return false;
+    if (f.tags.length && !f.tags.some((x) => t.tags.includes(x))) return false;
+    if (!matchPerson(t, f.persons)) return false;
     if (!words.length) return true;
     const hay = norm(`${t.name} ${t.app?.name ?? ''} ${t.app?.id ?? ''} ${t.id} ${t.path ?? ''}`);
     return words.every((w) => hay.includes(w));
@@ -18344,7 +18417,21 @@ header .updated .muted { color: #a9bbd4; }
 .cnt.err { background: #fde2e2; color: #c53030; }
 .filters { padding: 8px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid #eef1f5; }
 .filters.row, .filters .row { display: flex; flex-direction: row; gap: 6px; align-items: center; flex-wrap: wrap; }
-.filters .row select { flex: 1; }
+.filters .row select, .filters .row .msel { flex: 1 1 0; }
+.msel { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font: inherit; border: 1px solid #c9d1db; border-radius: 6px; padding: 5px 8px; background: #fff; text-align: left; cursor: pointer; }
+.msel span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msel i { font-style: normal; color: #52606d; }
+.msel.on { border-color: #3d6fb6; background: #e3edf9; font-weight: 600; }
+.msel-pop { position: fixed; z-index: 1000; display: flex; flex-direction: column; background: #fff; border: 1px solid #c9d1db; border-radius: 8px; box-shadow: 0 6px 24px rgba(16, 32, 56, 0.2); font-size: 13px; }
+.msel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-bottom: 1px solid #eef1f5; }
+.msel-head input { flex: 1; padding: 3px 6px; }
+.msel-head .link { color: #2f6db5; }
+.msel-head .link:disabled { color: #9aa5b1; }
+.msel-list { overflow: auto; padding: 4px 0; }
+.msel-list label { display: flex; align-items: center; gap: 6px; padding: 4px 10px; cursor: pointer; }
+.msel-list label:hover { background: #f3f7fc; }
+.msel-list label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msel-group { padding: 6px 10px 2px; font-size: 11px; font-weight: 600; color: #52606d; }
 .chip { padding: 2px 8px; border-radius: 12px; font-size: 12px; }
 .chip.on { background: #2f6db5; color: #fff; border-color: #2f6db5; }
 .list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
@@ -18580,7 +18667,7 @@ table.runs.wide tbody tr:hover { background: #f3f7fc; }
 }
 .list > li { content-visibility: auto; contain-intrinsic-size: auto 62px; }
 
-.runs-tools select { max-width: 180px; }
+.runs-tools select, .runs-tools .msel { max-width: 180px; }
 .seg.small button { padding: 2px 8px; font-size: 12px; }
 .flow-steps tr.ve-row td { background: #f7f2fd; vertical-align: top; }
 .orange { color: #a84b00; font-weight: 600; }
@@ -18816,10 +18903,10 @@ describe('kişi süzgeci', () => {
       ['d:', ['S\\ali', 'S\\veli']],
       ['s:', ['S\\can']],
     ]);
-    const f = (person: string) => filterTasks(tasks, { q: '', stream: '', tag: '', showDisabled: true, person }).map((x) => x.id);
+    const f = (...persons: string[]) => filterTasks(tasks, { q: '', streams: [], tags: [], showDisabled: true, nodes: [], persons }).map((x) => x.id);
     expect(f('d:S\\ali')).toEqual(['2']);
     expect(f('s:S\\can')).toEqual(['1']);
-    expect(matchPerson(undefined, 's:S\\can')).toBe(false);
+    expect(matchPerson(undefined, ['s:S\\can'])).toBe(false);
   });
 });
 
@@ -18954,10 +19041,16 @@ describe('subgraph', () => {
 
 describe('filterTasks', () => {
   it('Türkçe duyarsız arama + stream', () => {
-    expect(filterTasks(g.tasks, { q: 'app B', stream: '', tag: '', showDisabled: true }).map((t) => t.id)).toEqual(['b']);
-    expect(filterTasks(g.tasks, { q: '', stream: 'Mashup', tag: '', showDisabled: true }).map((t) => t.id)).toEqual(['b']);
-    expect(filterTasks(g.tasks, { q: '', stream: '', tag: '', showDisabled: false }).some((t) => t.id === 'e')).toBe(false);
-    expect(filterTasks([{ ...g.tasks[0], name: 'İK Panosu' }], { q: 'ik pano', stream: '', tag: '', showDisabled: true })).toHaveLength(1);
+    expect(filterTasks(g.tasks, { q: 'app B', streams: [], tags: [], showDisabled: true, nodes: [], persons: [] }).map((t) => t.id)).toEqual(['b']);
+    expect(filterTasks(g.tasks, { q: '', streams: ['Mashup'], tags: [], showDisabled: true, nodes: [], persons: [] }).map((t) => t.id)).toEqual(['b']);
+    expect(filterTasks(g.tasks, { q: '', streams: [], tags: [], showDisabled: false, nodes: [], persons: [] }).some((t) => t.id === 'e')).toBe(false);
+    expect(filterTasks([{ ...g.tasks[0], name: 'İK Panosu' }], { q: 'ik pano', streams: [], tags: [], showDisabled: true, nodes: [], persons: [] })).toHaveLength(1);
+  });
+  it('çoklu seçim: seçilenlerden herhangi biri', () => {
+    const f = (o: object) => filterTasks([{ ...g.tasks[0], tags: ['Kritik'] }, { ...g.tasks[1], tags: ['Gece', 'Mail'] }, { ...g.tasks[2], tags: [] }], { q: '', streams: [], tags: [], showDisabled: true, nodes: [], persons: [], ...o }).map((t) => t.id);
+    expect(f({ streams: ['Mashup', 'ETL'] })).toEqual(['a', 'b', 'c']);
+    expect(f({ tags: ['Kritik', 'Mail'] })).toEqual(['a', 'b']);
+    expect(f({ tags: ['Kritik', 'Mail'], streams: ['Mashup'] })).toEqual(['b']);
   });
   it('pencere biçimi', () => {
     expect(formatWindow(360)).toBe('6 sa');
