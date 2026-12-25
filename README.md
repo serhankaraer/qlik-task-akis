@@ -14,8 +14,8 @@ eğri oklar, boyutlanır/küçülür/tam ekran paneller.
 Hatalı / Çalışıyor / Kuyrukta / Retry / Tamamlanmadı / Çok uzun süzgeçleri (task, zincir, mashup); toplam akış süresinin açılır adım listesi;
 çalışma geçmişi günlük dosyalarda (365 gün, bellekte yalnız son 35 gün); sıkıştırılmış ve önbellekli API yanıtları.
 **Sürüm 1.4:** VE'nin süresi dolunca bekleyen task'ın "çalışmayacak" görünmesi; "VE beklemesi"nin kuyruktan ayrılması;
-birden çok tetikleyici için VEYA düğümü; zincirin seçilen başlangıcına göre görüntüleme; bitişi QRS'ten alınamayan
-çalışmaların sürüyor görünmemesi.
+birden çok tetikleyici için VEYA düğümü; Ayrıntı'daki günlükte zincir başlangıcına göre görünüm; eksik kayıtların
+"Durumu bilinmiyor" gösterilmesi; bitişi QRS'ten alınamayan çalışmaların sürüyor görünmemesi.
 Kurulum ve güncelleme: [Kurulum ve güncelleme](#kurulum-ve-güncelleme-çalışma-geçmişini-kaybetmeden).
 Sonraki adımlar: mashup kodundan sayfa çıkarma; app içindeki Script Designer akışlarıyla QVD bazında lineage ve etki analizi.
 
@@ -185,13 +185,6 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 
 ![VE süresi doldu](docs/v14-01-ve-suresi.png)
 ![VEYA düğümü](docs/v14-02-veya.png)
-- **Zincir başlangıcı** (tuvalin üstündeki liste): "Her task'ın son durumu" yerine zincirin belirli bir başlangıcı
-  seçilir. Kartlar, Ayrıntı, VE durumları ve Çalışma günlüğü yalnız o başlangıçla çalışan task'ları gösterir; "+23 dk"
-  zincirin başından o task'ın başlangıcına geçen süredir. O çalışmada sırası gelmeyen task'ta "bu zincirde çalışmadı"
-  yazar. Birden çok kökü olan zincirde her kökün başlangıçları listelenir; VE'ye başka kökten gelen girişler de
-  gösterilir. Sol listeler ve Uyarılar seçimden etkilenmez. Liste, seçilen andan önceki son 60 başlangıçtır.
-
-![Zincirin seçilen başlangıcı](docs/v14-03-zincir-baslangici.png)
 - **Kartlar sürüklenebilir;** konumlar tarayıcıda ortam başına saklanır. Tuvalin sağ üstündeki **⚙** menüsü:
   *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
 - **Sol panel (Listeler):** Task (arama, stream/tag/node/kişi/tür filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
@@ -215,11 +208,26 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 - **Bitişi alınamayan çalışma.** QRS task başına son ~4 kaydı tutar; bir kaydın kapanışı hiç gelmeyebilir. Böyle bir kayıt
   sonsuza kadar "çalışıyor" ya da "yeniden deneniyor" kalmaz: ardından retry geldiyse o anda hatayla bitmiş sayılır;
   son denemeyse ve ilk denemenin kaydı daha sonra kapandıysa onun sonucuyla kapanır (ipucunda yazar); hiçbiri yoksa ve
-  task yeniden çalıştıysa ya da kayıt QRS'ten silindiyse sonucu **"Sonucu alınamadı"** olur, süresi yazılmaz. Bunlar
+  task yeniden çalıştıysa ya da kayıt QRS'ten silindiyse **"Durumu bilinmiyor"** olur, süresi yazılmaz. Bunlar
   okurken hesaplanır, saklanan kayıtlar değişmez; eski kayıtlar da düzelir.
-- Ayrıntı'daki günlükte retry satırının **Toplam**ı ilk denemenin başından sayılır; altındaki "deneme …" yalnız o denemedir.
+- **Eksik kayıt.** Olması gereken ama kaydı bulunmayan çalışma, günlüklerde kesik çerçeveli **Durumu bilinmiyor** satırı
+  olarak görünür (kart durumunu ve uyarıları etkilemez; saklanan dosyalara yazılmaz):
+  - *Eksik deneme:* bir retry var ama hemen öncesinde hata alan deneme yok (Qlik hatadan hemen sonra yeniden dener;
+    10 dk'dan uzun boşluk eksik sayılır). Deneme sayısına (↻) dahildir.
+  - *Zamanlama:* etkin zamanlama tetiklemeliydi ama o saatte (en çok 15 dk sonrasına kadar) kayıt yok. O sırada önceki
+    çalışma sürüyorsa "önceki çalışma sürüyordu" yazar: Qlik yenisini başlatmamış olabilir. Gün içinde sık çalışan
+    task'larda art arda eksikler tek satırdır ("12 tetik"), süren çalışma sırasında geçen tetikler listelenmez.
+    Yalnız anlamı kesin zamanlamalar (her N dakika/saat/gün, haftanın günleri) denetlenir; task'ın ilk kaydından ve
+    zamanlamanın son değiştirildiği andan öncesi aranmaz. Olay tetikleyicisiyle çalışan task'larda aranmaz.
+- **Ayrıntı'daki günlük** iki türlü okunur (seçim tarayıcıda saklanır):
+  - *Task başlangıcı:* task'ın kendi başlangıcı, kuyruk ve toplam süresi. Retry satırının toplamı ilk denemenin başından
+    sayılır; altındaki "deneme …" yalnız o denemedir.
+  - *Zincir başlangıcı:* her çalışmanın, onu başlatan zincirin başlangıç zamanı ve kök task'ı; task'ın zincir başından
+    kaç dakika sonra başladığı ("+23 dk") ve zincirin başından task'ın bitişine geçen süre. Zinciri bulunamayan
+    çalışmada (elle ya da zamanlı) "bu task ile başladı" yazar.
 
-![Zaman aşımına takılan denemeler](docs/v14-04-takili-retry.png)
+![Günlük, zincir başlangıcına göre](docs/v14-03-gunluk-zincir.png)
+![Takılan denemeler ve eksik kayıtlar](docs/v14-04-eksik-kayit.png)
 - **Durum grupları.** Qlik'in 13 durumu şu gruplarda gösterilir; tam ad kartta, günlükte ve Ayrıntı'da yazar:
 
   | Grup | Qlik durumu |
@@ -228,7 +236,7 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   | Çalışıyor | Started (süren retry dahil) |
   | Kuyrukta | Triggered, Queued |
   | Retry | Retry |
-  | Tamamlanmadı | Skipped, Aborted, AbortInitiated, Aborting, Error, Reset; ayrıca VE süresi dolanlar ve sonucu alınamayanlar |
+  | Tamamlanmadı | Skipped, Aborted, AbortInitiated, Aborting, Error, Reset; ayrıca VE süresi dolanlar ve durumu bilinmeyenler |
 
   Skipped: tetiklendi ama çalıştırılmadı. Bilinen nedenler: task pasif; app için reload kapalı ("App not enabled");
   app'i o sırada başka bir task yüklüyor ("App already updating"); app'i çalıştırabilecek scheduler yok. Qlik'in yazdığı
@@ -252,7 +260,7 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   sekme çubuğu kalır. **⛶** paneli tam ekran yapar, **⤡** ya da **Esc** geri alır; diğer panellerin boyutu korunur.
   Tuvalin tam ekran düğmesi sol alttaki yakınlaştırma düğmelerinin altındadır. Düzen tarayıcıda saklanır.
 - Sağ tık menüsü tüm ekranda kapalıdır (yalnız metin kutularında kopyala/yapıştır için açık).
-- Adres çubuğu ortam, odak, görünüm ve seçilen zamanla güncellenir (`#o=prod&f=<taskId>&m=down&t=...&z=<kök>~<çalışma>`), paylaşılabilir.
+- Adres çubuğu ortam, odak, görünüm ve seçilen zamanla güncellenir (`#o=prod&f=<taskId>&m=down&t=...`), paylaşılabilir.
 
 ![Seçim yokken boş tuval ve tüm ortamın günlüğü](docs/v13-01-tum-ortam.png)
 ![Çalışma süzgeçleri](docs/v13-02-suzgecler.png)
@@ -296,9 +304,8 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 | `POST /api/login` `{kullanici, sifre}` / `POST /api/logout` | oturum |
 | `GET /api/graph?ortam=` | graf (kullanıcının görebildiği kadarı), QRS okuma zamanı, önbellek süresi, mashup okuma zamanı/hatası. gzip + ETag (değişmediyse 304) |
 | `POST /api/refresh?ortam=` | QRS'i, mashup config'i ve çalışmaları hemen yeniden okur |
-| `GET /api/chain-starts?ortam=&taskIds=a,b&at=` | verilen task'ların zincir köklerinin son başlangıçları |
-| `GET /api/status?ortam=&at=&kok=&calisma=` | seçilen andaki task durumları (`pending` = öncül bekliyor, `blocked` = VE süresi doldu / öncülü çalışmayacak), VE durumları; `kok` + `calisma` verilirse yalnız zincirin o başlangıcı, toplam akış süreleri ve adımları (`at` ISO; yoksa şimdi). Çalışmalar yeniden okunana kadar önbellekten, gzip |
-| `GET /api/runs/task?ortam=&taskId=&tum=1` | bir task'ın çalışmaları: son 35 gün (`more`: daha eskisi var); `tum=1` tüm geçmiş |
+| `GET /api/status?ortam=&at=` | seçilen andaki task durumları (`pending` = öncül bekliyor, `blocked` = VE süresi doldu / öncülü çalışmayacak), VE durumları, toplam akış süreleri ve adımları (`at` ISO; yoksa şimdi). Çalışmalar yeniden okunana kadar önbellekten, gzip |
+| `GET /api/runs/task?ortam=&taskId=&tum=1` | bir task'ın çalışmaları (`chain`: zincirinin başlangıcı, `missing`: eksik kayıt): son 35 gün (`more`: daha eskisi var); `tum=1` tüm geçmiş |
 | `POST /api/runs/between?ortam=` `{from, to, taskIds}` ya da `{from, to, tum: true}` | çalışmalar listesi (`tum`: görülebilen tüm task'lar), `total` toplam kayıt sayısı |
 | `GET /api/health` | `{ok:true}` |
 

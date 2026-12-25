@@ -1,7 +1,7 @@
 # qlik-task-akis bundle
 #
 # Geri açmak için: node unbundle.js qlik-task-akis.bundle.txt [hedef-klasör]
-# 73 dosya
+# 74 dosya
 
 <<<<<<<<<< BUNDLE FILE: .gitignore >>>>>>>>>>
 node_modules
@@ -7901,8 +7901,8 @@ eğri oklar, boyutlanır/küçülür/tam ekran paneller.
 Hatalı / Çalışıyor / Kuyrukta / Retry / Tamamlanmadı / Çok uzun süzgeçleri (task, zincir, mashup); toplam akış süresinin açılır adım listesi;
 çalışma geçmişi günlük dosyalarda (365 gün, bellekte yalnız son 35 gün); sıkıştırılmış ve önbellekli API yanıtları.
 **Sürüm 1.4:** VE'nin süresi dolunca bekleyen task'ın "çalışmayacak" görünmesi; "VE beklemesi"nin kuyruktan ayrılması;
-birden çok tetikleyici için VEYA düğümü; zincirin seçilen başlangıcına göre görüntüleme; bitişi QRS'ten alınamayan
-çalışmaların sürüyor görünmemesi.
+birden çok tetikleyici için VEYA düğümü; Ayrıntı'daki günlükte zincir başlangıcına göre görünüm; eksik kayıtların
+"Durumu bilinmiyor" gösterilmesi; bitişi QRS'ten alınamayan çalışmaların sürüyor görünmemesi.
 Kurulum ve güncelleme: [Kurulum ve güncelleme](#kurulum-ve-güncelleme-çalışma-geçmişini-kaybetmeden).
 Sonraki adımlar: mashup kodundan sayfa çıkarma; app içindeki Script Designer akışlarıyla QVD bazında lineage ve etki analizi.
 
@@ -8072,13 +8072,6 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 
 ![VE süresi doldu](docs/v14-01-ve-suresi.png)
 ![VEYA düğümü](docs/v14-02-veya.png)
-- **Zincir başlangıcı** (tuvalin üstündeki liste): "Her task'ın son durumu" yerine zincirin belirli bir başlangıcı
-  seçilir. Kartlar, Ayrıntı, VE durumları ve Çalışma günlüğü yalnız o başlangıçla çalışan task'ları gösterir; "+23 dk"
-  zincirin başından o task'ın başlangıcına geçen süredir. O çalışmada sırası gelmeyen task'ta "bu zincirde çalışmadı"
-  yazar. Birden çok kökü olan zincirde her kökün başlangıçları listelenir; VE'ye başka kökten gelen girişler de
-  gösterilir. Sol listeler ve Uyarılar seçimden etkilenmez. Liste, seçilen andan önceki son 60 başlangıçtır.
-
-![Zincirin seçilen başlangıcı](docs/v14-03-zincir-baslangici.png)
 - **Kartlar sürüklenebilir;** konumlar tarayıcıda ortam başına saklanır. Tuvalin sağ üstündeki **⚙** menüsü:
   *Otomatik düzenle* (bu görünümdeki elle taşınanları sıfırlar), *Her zaman otomatik yerleşim*, *Küçük harita*.
 - **Sol panel (Listeler):** Task (arama, stream/tag/node/kişi/tür filtresi, durum noktası, Zena rozeti), Zincir (katman sayısı,
@@ -8102,11 +8095,26 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 - **Bitişi alınamayan çalışma.** QRS task başına son ~4 kaydı tutar; bir kaydın kapanışı hiç gelmeyebilir. Böyle bir kayıt
   sonsuza kadar "çalışıyor" ya da "yeniden deneniyor" kalmaz: ardından retry geldiyse o anda hatayla bitmiş sayılır;
   son denemeyse ve ilk denemenin kaydı daha sonra kapandıysa onun sonucuyla kapanır (ipucunda yazar); hiçbiri yoksa ve
-  task yeniden çalıştıysa ya da kayıt QRS'ten silindiyse sonucu **"Sonucu alınamadı"** olur, süresi yazılmaz. Bunlar
+  task yeniden çalıştıysa ya da kayıt QRS'ten silindiyse **"Durumu bilinmiyor"** olur, süresi yazılmaz. Bunlar
   okurken hesaplanır, saklanan kayıtlar değişmez; eski kayıtlar da düzelir.
-- Ayrıntı'daki günlükte retry satırının **Toplam**ı ilk denemenin başından sayılır; altındaki "deneme …" yalnız o denemedir.
+- **Eksik kayıt.** Olması gereken ama kaydı bulunmayan çalışma, günlüklerde kesik çerçeveli **Durumu bilinmiyor** satırı
+  olarak görünür (kart durumunu ve uyarıları etkilemez; saklanan dosyalara yazılmaz):
+  - *Eksik deneme:* bir retry var ama hemen öncesinde hata alan deneme yok (Qlik hatadan hemen sonra yeniden dener;
+    10 dk'dan uzun boşluk eksik sayılır). Deneme sayısına (↻) dahildir.
+  - *Zamanlama:* etkin zamanlama tetiklemeliydi ama o saatte (en çok 15 dk sonrasına kadar) kayıt yok. O sırada önceki
+    çalışma sürüyorsa "önceki çalışma sürüyordu" yazar: Qlik yenisini başlatmamış olabilir. Gün içinde sık çalışan
+    task'larda art arda eksikler tek satırdır ("12 tetik"), süren çalışma sırasında geçen tetikler listelenmez.
+    Yalnız anlamı kesin zamanlamalar (her N dakika/saat/gün, haftanın günleri) denetlenir; task'ın ilk kaydından ve
+    zamanlamanın son değiştirildiği andan öncesi aranmaz. Olay tetikleyicisiyle çalışan task'larda aranmaz.
+- **Ayrıntı'daki günlük** iki türlü okunur (seçim tarayıcıda saklanır):
+  - *Task başlangıcı:* task'ın kendi başlangıcı, kuyruk ve toplam süresi. Retry satırının toplamı ilk denemenin başından
+    sayılır; altındaki "deneme …" yalnız o denemedir.
+  - *Zincir başlangıcı:* her çalışmanın, onu başlatan zincirin başlangıç zamanı ve kök task'ı; task'ın zincir başından
+    kaç dakika sonra başladığı ("+23 dk") ve zincirin başından task'ın bitişine geçen süre. Zinciri bulunamayan
+    çalışmada (elle ya da zamanlı) "bu task ile başladı" yazar.
 
-![Zaman aşımına takılan denemeler](docs/v14-04-takili-retry.png)
+![Günlük, zincir başlangıcına göre](docs/v14-03-gunluk-zincir.png)
+![Takılan denemeler ve eksik kayıtlar](docs/v14-04-eksik-kayit.png)
 - **Durum grupları.** Qlik'in 13 durumu şu gruplarda gösterilir; tam ad kartta, günlükte ve Ayrıntı'da yazar:
 
   | Grup | Qlik durumu |
@@ -8115,7 +8123,7 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   | Çalışıyor | Started (süren retry dahil) |
   | Kuyrukta | Triggered, Queued |
   | Retry | Retry |
-  | Tamamlanmadı | Skipped, Aborted, AbortInitiated, Aborting, Error, Reset; ayrıca VE süresi dolanlar ve sonucu alınamayanlar |
+  | Tamamlanmadı | Skipped, Aborted, AbortInitiated, Aborting, Error, Reset; ayrıca VE süresi dolanlar ve durumu bilinmeyenler |
 
   Skipped: tetiklendi ama çalıştırılmadı. Bilinen nedenler: task pasif; app için reload kapalı ("App not enabled");
   app'i o sırada başka bir task yüklüyor ("App already updating"); app'i çalıştırabilecek scheduler yok. Qlik'in yazdığı
@@ -8139,7 +8147,7 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
   sekme çubuğu kalır. **⛶** paneli tam ekran yapar, **⤡** ya da **Esc** geri alır; diğer panellerin boyutu korunur.
   Tuvalin tam ekran düğmesi sol alttaki yakınlaştırma düğmelerinin altındadır. Düzen tarayıcıda saklanır.
 - Sağ tık menüsü tüm ekranda kapalıdır (yalnız metin kutularında kopyala/yapıştır için açık).
-- Adres çubuğu ortam, odak, görünüm ve seçilen zamanla güncellenir (`#o=prod&f=<taskId>&m=down&t=...&z=<kök>~<çalışma>`), paylaşılabilir.
+- Adres çubuğu ortam, odak, görünüm ve seçilen zamanla güncellenir (`#o=prod&f=<taskId>&m=down&t=...`), paylaşılabilir.
 
 ![Seçim yokken boş tuval ve tüm ortamın günlüğü](docs/v13-01-tum-ortam.png)
 ![Çalışma süzgeçleri](docs/v13-02-suzgecler.png)
@@ -8183,9 +8191,8 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 | `POST /api/login` `{kullanici, sifre}` / `POST /api/logout` | oturum |
 | `GET /api/graph?ortam=` | graf (kullanıcının görebildiği kadarı), QRS okuma zamanı, önbellek süresi, mashup okuma zamanı/hatası. gzip + ETag (değişmediyse 304) |
 | `POST /api/refresh?ortam=` | QRS'i, mashup config'i ve çalışmaları hemen yeniden okur |
-| `GET /api/chain-starts?ortam=&taskIds=a,b&at=` | verilen task'ların zincir köklerinin son başlangıçları |
-| `GET /api/status?ortam=&at=&kok=&calisma=` | seçilen andaki task durumları (`pending` = öncül bekliyor, `blocked` = VE süresi doldu / öncülü çalışmayacak), VE durumları; `kok` + `calisma` verilirse yalnız zincirin o başlangıcı, toplam akış süreleri ve adımları (`at` ISO; yoksa şimdi). Çalışmalar yeniden okunana kadar önbellekten, gzip |
-| `GET /api/runs/task?ortam=&taskId=&tum=1` | bir task'ın çalışmaları: son 35 gün (`more`: daha eskisi var); `tum=1` tüm geçmiş |
+| `GET /api/status?ortam=&at=` | seçilen andaki task durumları (`pending` = öncül bekliyor, `blocked` = VE süresi doldu / öncülü çalışmayacak), VE durumları, toplam akış süreleri ve adımları (`at` ISO; yoksa şimdi). Çalışmalar yeniden okunana kadar önbellekten, gzip |
+| `GET /api/runs/task?ortam=&taskId=&tum=1` | bir task'ın çalışmaları (`chain`: zincirinin başlangıcı, `missing`: eksik kayıt): son 35 gün (`more`: daha eskisi var); `tum=1` tüm geçmiş |
 | `POST /api/runs/between?ortam=` `{from, to, taskIds}` ya da `{from, to, tum: true}` | çalışmalar listesi (`tum`: görülebilen tüm task'lar), `total` toplam kayıt sayısı |
 | `GET /api/health` | `{ok:true}` |
 
@@ -9738,8 +9745,8 @@ window.APP_ID_CONFIG = {
   },
   {
    "id": "fbd64a0e-3000-4110-a110-fbd64a0e0110",
-   "name": "Her gün 06:00 (pasif)",
-   "enabled": false,
+   "name": "Her gün 08:00",
+   "enabled": true,
    "eventType": 0,
    "reloadTask": {
     "id": "5d9ed05d-1000-4109-a109-5d9ed05d0109",
@@ -9747,7 +9754,7 @@ window.APP_ID_CONFIG = {
    },
    "timeZone": "Europe/Istanbul",
    "daylightSavingTime": 0,
-   "startDate": "2026-01-01T06:00:00.000",
+   "startDate": "2026-01-01T08:00:00.000",
    "expirationDate": "9999-01-01T00:00:00.000",
    "schemaFilterDescription": [
     "* * - * * * * *"
@@ -10705,15 +10712,11 @@ export class GraphController {
   private statusBodies = new WeakMap<object, { resp: unknown; body?: { etag: string; json: Buffer; gz: Buffer } }>();
 
   @Get('status')
-  async status(@Req() req: Request, @Res() res: Response, @Query('ortam') id?: string, @Query('at') at?: string, @Query('kok') kok?: string, @Query('calisma') calisma?: string) {
+  async status(@Req() req: Request, @Res() res: Response, @Query('ortam') id?: string, @Query('at') at?: string) {
     const w = this.who(req);
     const o = this.ortamFor(w, id);
     const t = this.time(at);
-    const r = await this.wrap(async () => {
-      const vis = await this.visible(w, o.id);
-      if (kok && !vis.has(kok)) throw new HttpException({ error: 'Task bulunamadı' }, HttpStatus.NOT_FOUND);
-      return this.ortam.status(o.id, t, vis, this.accessKey(w), kok && calisma ? { rootTaskId: kok, runId: calisma } : undefined);
-    });
+    const r = await this.wrap(async () => this.ortam.status(o.id, t, await this.visible(w, o.id), this.accessKey(w)));
     let c = this.statusBodies.get(r);
     if (!c) this.statusBodies.set(r, (c = { resp: r }));
     this.send(req, res, c);
@@ -10725,26 +10728,15 @@ export class GraphController {
     return t;
   }
 
-  /** Verilen task'ların bağlı olduğu zincir başlarının çalışmaları: "zincir başlangıcı" seçim listesi */
-  @Get('chain-starts')
-  async chainStarts(@Req() req: Request, @Query('ortam') id: string, @Query('taskIds') taskIds?: string, @Query('at') at?: string) {
-    const w = this.who(req);
-    const o = this.ortamFor(w, id);
-    const t = this.time(at);
-    return this.wrap(async () => {
-      const vis = await this.visible(w, o.id);
-      return { starts: this.ortam.chainStarts(o.id, (taskIds ?? '').split(',').filter((x) => vis.has(x)), t, vis) };
-    });
-  }
-
   /** Bir task'ın depodaki tüm çalışmaları (yeniden eskiye) */
   @Get('runs/task')
   async taskRuns(@Req() req: Request, @Query('ortam') id: string, @Query('taskId') taskId: string, @Query('tum') tum?: string) {
     const w = this.who(req);
     const o = this.ortamFor(w, id);
     return this.wrap(async () => {
-      if (!(await this.visible(w, o.id)).has(taskId)) throw new HttpException({ error: 'Task bulunamadı' }, HttpStatus.NOT_FOUND);
-      return this.ortam.taskRuns(o.id, taskId, tum === '1');
+      const vis = await this.visible(w, o.id);
+      if (!vis.has(taskId)) throw new HttpException({ error: 'Task bulunamadı' }, HttpStatus.NOT_FOUND);
+      return this.ortam.taskRuns(o.id, taskId, tum === '1', vis);
     });
   }
 
@@ -11499,6 +11491,7 @@ export function buildGraph(s: QrsSnapshot, opt: BuildOptions = {}): FlowGraph {
       startDate: e.startDate,
       expirationDate: e.expirationDate,
       timeZone: e.timeZone,
+      modifiedAt: e.modifiedDate,
     };
     t.schedules.push(sc);
     scheduleCount++;
@@ -11777,6 +11770,7 @@ export interface Schedule {
   startDate?: string;
   expirationDate?: string;
   timeZone?: string;
+  modifiedAt?: string;
 }
 
 export interface AppInfo {
@@ -11974,6 +11968,13 @@ export interface RunRecord {
   lost?: boolean;
   /** kapanışı kendi kaydından değil: 'ilk' = ilk denemenin kaydından; okurken hesaplanır */
   closedBy?: 'ilk';
+  /**
+   * Çalışma kaydı değil, eksik kayıt: olmuş ya da olması gereken bir çalışmanın kaydı yok, durumu bilinmiyor. Okurken eklenir.
+   * retry: sonraki deneme var ama bundan önceki deneme yok; plan: zamanlama tetiklemeliydi (count: art arda kaç tetik, stop: sonuncusu)
+   */
+  missing?: { why: 'retry' | 'plan'; count?: number; busy?: boolean; startUnknown?: boolean };
+  /** çalışmanın ait olduğu zincirin başlangıcı (yalnız task günlüğünde); kök görülemiyorsa rootTaskId boş */
+  chain?: { start: string; rootTaskId: string; steps: number };
 }
 
 /** Akış adımından önceki VE: tüm girişler ve bitişleri */
@@ -12038,8 +12039,6 @@ export interface TaskStatusAt {
   pending?: { since: string; rootTaskId: string };
   /** state=blocked: süresi dolan VE (joinId) ya da bu yüzden çalışmayacak öncül (via) */
   blocked?: { at: string; joinId?: string; via?: string };
-  /** zincir çalışması görünümünde: bu çalışmada yer almadı */
-  notInRun?: boolean;
 }
 
 /** VE düğümünün seçilen andaki durumu */
@@ -12055,20 +12054,11 @@ export interface JoinStatusAt {
   missing: string[];
 }
 
-/** Zincirin bir başlangıcı */
-export interface ChainStart {
-  rootTaskId: string;
-  runId: string;
-  start: string;
-}
-
 export interface StatusResponse {
   ortam: string;
   at: string;
   statuses: Record<string, TaskStatusAt>;
   joins: Record<string, JoinStatusAt>;
-  /** istenen zincir çalışması: durumlar yalnız bu çalışmaya göre */
-  chainRun?: ChainStart & { active: boolean; runs: RunRecord[] };
   /** çalışmaların QRS'ten son okunma zamanı */
   runsUpdatedAt?: string;
   /** depodaki en eski kayıt (öncesi bilinmez) */
@@ -12348,19 +12338,15 @@ import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nest
 import * as path from 'path';
 import type { AppConfig, OrtamConfig } from '../config';
 import { buildGraph } from '../graph/build-graph';
-import type { ChainStart, FlowGraph, GraphResponse, JoinStatusAt, RunRecord, StatusResponse, TaskStatusAt } from '../graph/model';
+import type { FlowGraph, GraphResponse, JoinStatusAt, RunRecord, StatusResponse, TaskNode, TaskStatusAt } from '../graph/model';
 import type { AppIdEntry } from '../mashup/js-literal';
 import { loadMashupConfig } from '../mashup/mashup-source';
 import { makeSource, type SnapshotSource } from '../qrs/qrs-source';
 import { RunStore } from '../runs/run-store';
 import { blockedResolver } from '../runs/blocked';
-import { chainRuns, chainStarts, childrenOf, downstreamOf } from '../runs/chain-run';
-import { flowOfRun, flowTiming, incomingGroups, rootsOf, TRIGGER_SLACK_MS, withRetry, type FlowMemo } from '../runs/flow';
-import { runBegin } from '../runs/queue';
+import { ancestorsOf, flowTiming, incomingGroups, originOf, rootsOf, withRetry, type FlowMemo } from '../runs/flow';
+import { missedRuns } from '../runs/plan';
 import { statusAt } from '../runs/status';
-
-/** Seçim listesindeki en çok zincir başlangıcı */
-const MAX_CHAIN_STARTS = 60;
 
 export const APP_CONFIG = 'APP_CONFIG';
 /** Testlerde ortam id → kaynak eşlemesi verilebilir */
@@ -12380,7 +12366,8 @@ interface OrtamState {
   groupsFor?: FlowGraph;
   groups?: ReturnType<typeof incomingGroups>;
   roots?: Map<string, string[]>;
-  children?: ReturnType<typeof childrenOf>;
+  tasksFor?: FlowGraph;
+  tasks?: Map<string, TaskNode>;
   statusCache: Map<string, StatusResponse>;
 }
 
@@ -12518,19 +12505,18 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
       st.groupsFor = g;
       st.groups = incomingGroups(g);
       st.roots = rootsOf(st.groups);
-      st.children = childrenOf(st.groups);
     }
-    return { groups: st.groups!, roots: st.roots!, children: st.children! };
+    return { groups: st.groups!, roots: st.roots! };
   }
 
   /**
    * Seçilen andaki durumlar (yalnız verilen task'lar için). "Şimdi" sorgusu (at verilmemiş) çalışmalar yeniden
    * okunana kadar önbellekten döner; geçmiş bir an için de aynı an tekrar sorulursa önbellek kullanılır.
-   * cacheKey: kullanıcının görünürlüğünü temsil eden anahtar. chain: verilirse durumlar yalnız zincirin o başlangıcına göre.
+   * cacheKey: kullanıcının görünürlüğünü temsil eden anahtar.
    */
-  status(id: string, at: number | undefined, taskIds: Iterable<string>, cacheKey = '', chain?: Pick<ChainStart, 'rootTaskId' | 'runId'>): StatusResponse {
+  status(id: string, at: number | undefined, taskIds: Iterable<string>, cacheKey = ''): StatusResponse {
     const st = this.state(id);
-    const key = `${cacheKey}|${chain ? `${chain.rootTaskId}~${chain.runId}` : ''}|${at ?? 'simdi'}|${st.runs.updatedAt}|${st.current?.updatedAt}`;
+    const key = `${cacheKey}|${at ?? 'simdi'}|${st.runs.updatedAt}|${st.current?.updatedAt}`;
     const hit = st.statusCache.get(key);
     if (hit) return hit;
     const now = Date.now();
@@ -12544,27 +12530,19 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
     // son okumadan sonra biten giriş bilinmez: VE süresi o ana kadar değerlendirilir
     const known = Math.min(t, Date.parse(st.runs.updatedAt ?? '') || t);
     const visible = new Set(taskIds);
-    let run: StatusResponse['chainRun'];
     if (gi) {
-      const root = chain && runsOf(chain.rootTaskId).find((r) => r.id === chain.runId);
-      const v = chain ? root && this.chainView(root, t, known, gi, runsOf) : this.momentView(t, now, known, gi, runsOf);
-      if (chain && !v) throw new Error('Seçilen zincir çalışması geçmişte bulunamadı.');
-      const { blocked, joinOf } = v!.resolver;
+      const { statusOf, resolver } = this.momentView(t, now, known, gi, runsOf);
+      const { blocked, joinOf } = resolver;
       for (const task of visible) {
-        const s = { ...v!.statusOf(task) };
+        const s = { ...statusOf(task) };
         const b = blocked(task);
         if (b) ((s.state = 'blocked'), (s.blocked = b.via && !visible.has(b.via) ? { at: b.at } : b), (s.pending = undefined));
-        else if (v!.settled && s.state === 'pending') ((s.state = 'unknown'), (s.pending = undefined), (s.notInRun = true));
-        if (s.last) s.flow = chain ? (s.last.state === 'success' ? flowOfRun(s.last, gi.groups, runsOf, st.cfg.flowLimitMinutes, memo) : undefined) : flowTiming(task, t, gi.groups, runsOf, st.cfg.flowLimitMinutes, memo);
-        if (s.state !== 'unknown' || s.notInRun || s.last) statuses[task] = s;
+        if (s.last) s.flow = flowTiming(task, t, gi.groups, runsOf, st.cfg.flowLimitMinutes, memo);
+        if (s.state !== 'unknown' || s.last) statuses[task] = s;
         for (const g of gi.groups.get(task) ?? []) {
           const js = g.joinId && joinOf(g);
           if (js) joins[g.joinId!] = this.maskJoin(js, visible);
         }
-      }
-      if (root && v!.members) {
-        const runs = [...v!.members].filter(([id]) => visible.has(id)).flatMap(([, rs]) => rs.map((r) => withRetry(r, runsOf)));
-        run = { ...chain!, start: new Date(runBegin(root)).toISOString(), active: !v!.settled, runs: runs.sort((a, b) => Date.parse(b.start!) - Date.parse(a.start!)) };
       }
     } else {
       for (const task of visible) {
@@ -12572,7 +12550,7 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
         if (s.state !== 'unknown' || s.last) statuses[task] = s;
       }
     }
-    const res: StatusResponse = { ortam: st.cfg.id, at: new Date(t).toISOString(), statuses, joins, chainRun: run, runsUpdatedAt: st.runs.updatedAt, oldest: st.runs.oldest(), runsError: st.runs.error, flowLimitMin: st.cfg.flowLimitMinutes, queueWarnMin: st.cfg.queueWarnMinutes };
+    const res: StatusResponse = { ortam: st.cfg.id, at: new Date(t).toISOString(), statuses, joins, runsUpdatedAt: st.runs.updatedAt, oldest: st.runs.oldest(), runsError: st.runs.error, flowLimitMin: st.cfg.flowLimitMinutes, queueWarnMin: st.cfg.queueWarnMinutes };
     if (st.statusCache.size > 30) st.statusCache.clear();
     st.statusCache.set(key, res);
     return res;
@@ -12618,55 +12596,40 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
       }
       return s;
     };
-    return { statusOf, settled: false, members: undefined, resolver: blockedResolver({ groups: gi.groups, runsOf, t: known, statusOf }) };
+    return { statusOf, resolver: blockedResolver({ groups: gi.groups, runsOf, t: known, statusOf }) };
   }
 
-  /** Zincirin bir başlangıcına göre: her task'ın yalnız o zincir çalışmasındaki durumu */
-  private chainView(root: RunRecord, t: number, known: number, gi: NonNullable<ReturnType<OrtamService['graphIndex']>>, runsOf: (id: string) => RunRecord[]) {
-    const members = chainRuns(root, t, gi.groups, gi.children, runsOf);
-    const down = downstreamOf(root.taskId, gi.children);
-    const own = (x: string) => members.get(x) ?? [];
-    const memo = new Map<string, TaskStatusAt>();
-    const since = root.start!;
-    const statusOf = (task: string): TaskStatusAt => {
-      let s = memo.get(task);
-      if (s) return s;
-      const r = own(task)[own(task).length - 1];
-      const x = r && withRetry(r, runsOf);
-      if (x) s = x.stop && Date.parse(x.stop) <= t ? { state: x.state, last: x } : { state: 'running', running: x };
-      else s = down.has(task) ? { state: 'pending', pending: { since, rootTaskId: root.taskId } } : { state: 'unknown', notInRun: true };
-      memo.set(task, s);
-      return s;
-    };
-    const resolver = blockedResolver({ groups: gi.groups, runsOf: own, t: known, statusOf, outside: (id) => !!statusOf(id).notInRun });
-    // sürüyor: çalışan task, girişlerini bekleyen VE ya da az önce biten (sıradakini henüz başlatmamış) çalışma var
-    const runs = [...members.values()].flat();
-    let active = runs.some((r) => !r.stop || Date.parse(r.stop) > known - TRIGGER_SLACK_MS);
-    for (const id of down) if (!active) active = (gi.groups.get(id) ?? []).some((g) => g.joinId && !own(id).length && resolver.joinOf(g)?.state === 'waiting');
-    return { statusOf, settled: !active, members, resolver };
-  }
-
-  /** Verilen task'ların zincir başlarının son çalışmaları (yeniden eskiye) */
-  chainStarts(id: string, taskIds: string[], at: number | undefined, visible: Set<string>): ChainStart[] {
+  /**
+   * Bir task'ın günlüğü (yeniden eskiye): çalışmalar, ait oldukları zincirin başlangıcıyla, ve eksik kayıtlar.
+   * Varsayılan bellekteki son günler; tum=true diskteki tüm geçmiş.
+   */
+  taskRuns(id: string, taskId: string, tum = false, visible?: Set<string>): { runs: RunRecord[]; more: boolean } {
     const st = this.state(id);
-    const gi = this.graphIndex(st);
-    if (!gi) return [];
-    const t = at ?? Date.now();
-    const idx = st.runs.indexFor(t);
-    const roots = new Set(taskIds.flatMap((x) => gi.roots.get(x) ?? []).filter((x) => visible.has(x)));
-    return [...roots]
-      .flatMap((r) => chainStarts(r, t, (x) => idx.forTask(x)).slice(0, MAX_CHAIN_STARTS).map((x) => ({ rootTaskId: r, runId: x.id, start: new Date(runBegin(x)).toISOString() })))
-      .sort((a, b) => (a.start < b.start ? 1 : -1))
-      .slice(0, MAX_CHAIN_STARTS);
+    const groups = this.graphIndex(st)?.groups ?? new Map();
+    const idx = tum ? st.runs.historyOf(ancestorsOf(taskId, groups)) : st.runs;
+    const runsOf = (x: string) => idx.forTask(x);
+    const memo: FlowMemo = new Map();
+    const runs = runsOf(taskId).map((r) => {
+      if (r.missing) return r;
+      const o = originOf(r, groups, runsOf, memo);
+      return { ...withRetry(r, runsOf), chain: { start: new Date(o.start).toISOString(), rootTaskId: !visible || visible.has(o.root) ? o.root : '', steps: o.steps } };
+    });
+    const all = [...runs, ...this.missed(st, taskId, runsOf(taskId), 0, Infinity)];
+    return { runs: all.sort((a, b) => Date.parse(b.start!) - Date.parse(a.start!)), more: !tum && st.runs.hasOlder() };
   }
 
-  /** Bir task'ın çalışmaları: varsayılan bellekteki son günler; tum=true diskteki tüm geçmiş */
-  taskRuns(id: string, taskId: string, tum = false): { runs: RunRecord[]; more: boolean } {
-    const st = this.state(id);
-    const q = (r: RunRecord) => withRetry(r, (x) => st.runs.forTask(x));
-    if (tum) return { runs: st.runs.allForTask(taskId).map(q), more: false };
-    const hot = [...st.runs.forTask(taskId)].reverse().map(q);
-    return { runs: hot, more: st.runs.hasOlder() };
+  /** Zamanlamaya göre çalışması gereken ama kaydı olmayanlar (son okumaya kadar) */
+  private missed(st: OrtamState, taskId: string, runs: RunRecord[], from: number, to: number): RunRecord[] {
+    const t = this.taskOf(st, taskId);
+    if (!t?.enabled || !t.schedules.length) return [];
+    return missedRuns(taskId, t.schedules, runs, from, Math.min(to, Date.parse(st.runs.updatedAt ?? '') || 0));
+  }
+
+  private taskOf(st: OrtamState, taskId: string): TaskNode | undefined {
+    const g = st.current?.graph;
+    if (!g) return undefined;
+    if (st.tasksFor !== g) ((st.tasksFor = g), (st.tasks = new Map(g.tasks.map((t) => [t.id, t]))));
+    return st.tasks!.get(taskId);
   }
 
   /** [from, to] aralığında başlayan ya da o aralıkta süren çalışmalar */
@@ -12681,6 +12644,7 @@ export class OrtamService implements OnModuleInit, OnModuleDestroy {
         const e = r.stop ? Date.parse(r.stop) : Infinity;
         if (s <= to && e >= from) out.push(withRetry(r, runsOf));
       }
+      out.push(...this.missed(st, t, runsOf(t), from, to));
     }
     return out.sort((a, b) => Date.parse(b.start!) - Date.parse(a.start!));
   }
@@ -12881,7 +12845,8 @@ function stuck(taskID: string, t0: number): QrsExecutionResult[] {
     duration: e === undefined ? 0 : (e - s) * SA,
     details: [{ detailCreatedDate: iso(s), message: retry ? 'Changing task state from Retry to Started' : 'Changing task state from Triggered to Started' }],
   });
-  return [r(1, 0, 72, 6, false), r(2, 24, 48, 6, true), r(3, 48, undefined, 2, true), r(4, 96, 97.4, 8, false), r(5, 97.4, 99, 7, true)];
+  // -31'de hata alan çalışmanın ikinci denemesinin kaydı eksik; bugünün çalışması hiç yok
+  return [r(6, -48, -31.6, 8, false), r(7, -7.3, -7.3, 11, true), r(1, 0, 72, 6, false), r(2, 24, 48, 6, true), r(3, 48, undefined, 2, true), r(4, 96, 97.4, 8, false), r(5, 97.4, 99, 7, true)];
 }
 
 type Getter = (pathAndQuery: string) => Promise<{ status: number; text: string }>;
@@ -13044,6 +13009,7 @@ export interface QrsExternalProgramTask extends QrsTaskAudit {
 
 export interface QrsSchemaEvent {
   id: string;
+  modifiedDate?: string;
   name: string;
   enabled: boolean;
   eventType?: number;
@@ -13130,8 +13096,6 @@ export interface BlockedInput {
   t: number;
   /** task'ın durumu ("pending" = sırası gelmemiş) */
   statusOf: (id: string) => TaskStatusAt;
-  /** bu görüntülemede artık çalışamayacağı bilinen öncül (seçilen zincir çalışmasının dışında kalan) */
-  outside?: (id: string) => boolean;
 }
 
 /**
@@ -13139,7 +13103,7 @@ export interface BlockedInput {
  * (VE süresi diğer girişler gelmeden dolmuş ya da öncülü de bu yüzden çalışamayacak). Birinden biri hâlâ
  * mümkünse task beklemeye devam eder.
  */
-export function blockedResolver({ groups, runsOf, t, statusOf, outside }: BlockedInput) {
+export function blockedResolver({ groups, runsOf, t, statusOf }: BlockedInput) {
   const memo = new Map<string, TaskStatusAt['blocked'] | null>();
   const rounds = new Map<Group, JoinRound>();
   const visiting = new Set<string>();
@@ -13157,7 +13121,7 @@ export function blockedResolver({ groups, runsOf, t, statusOf, outside }: Blocke
       const b = !g.windowMs || !round(g).active.has(s.taskId) ? blocked(s.taskId) : undefined;
       if (b) return { at: b.at, via: s.taskId };
     }
-    if (!g.windowMs) return outside?.(g.sources[0].taskId) ? { at: '' } : undefined;
+    if (!g.windowMs) return undefined;
     const j = joinOf(g);
     return j?.state === 'expired' ? { at: j.at!, joinId: g.joinId } : undefined;
   };
@@ -13171,7 +13135,7 @@ export function blockedResolver({ groups, runsOf, t, statusOf, outside }: Blocke
     const ds = gs.map(dead);
     visiting.delete(id);
     // birden çok tetikleyicide (VEYA) hepsi ölmüş olmalı; gösterilen neden: en son dolan VE, yoksa öncül
-    const why = gs.length && ds.every(Boolean) ? ds.filter((d) => d!.joinId || d!.via).sort((a, b) => (a!.at < b!.at ? 1 : -1))[0] : undefined;
+    const why = gs.length && ds.every(Boolean) ? ds.sort((a, b) => (a!.at < b!.at ? 1 : -1))[0] : undefined;
     memo.set(id, why ?? null);
     return why;
   }
@@ -13179,92 +13143,6 @@ export function blockedResolver({ groups, runsOf, t, statusOf, outside }: Blocke
 }
 
 <<<<<<<<<< BUNDLE END: server/src/runs/blocked.ts >>>>>>>>>>
-
-<<<<<<<<<< BUNDLE FILE: server/src/runs/chain-run.ts >>>>>>>>>>
-import type { RunRecord } from '../graph/model';
-import { matchGroup, TRIGGER_SLACK_MS, type Group } from './flow';
-import { runBegin } from './queue';
-import { attemptOf } from './retry';
-
-type RunsOf = (id: string) => RunRecord[];
-const SKIPPED = 9;
-
-/** task → onu kaynak alan tetikleyici grupları */
-export function childrenOf(groups: Map<string, Group[]>): Map<string, { target: string; group: Group }[]> {
-  const out = new Map<string, { target: string; group: Group }[]>();
-  for (const [target, gs] of groups) for (const group of gs) for (const s of group.sources) (out.get(s.taskId) ?? out.set(s.taskId, []).get(s.taskId)!).push({ target, group });
-  return out;
-}
-
-/** Zincir başı olarak seçilebilecek çalışmalar (retry denemeleri ve atlananlar hariç), yeniden eskiye */
-export const chainStarts = (rootId: string, t: number, runsOf: RunsOf) => runsOf(rootId).filter((r) => r.status !== SKIPPED && runBegin(r) <= t && !attemptOf(r, runsOf)?.head).reverse();
-
-/** Çalışmanın ilk denemesinden başlayarak tüm denemeleri */
-function attempts(run: RunRecord, runsOf: RunsOf): RunRecord[] {
-  const head = attemptOf(run, runsOf)?.head ?? run;
-  const out = [head];
-  for (const r of runsOf(run.taskId)) {
-    if (r.start! <= out[out.length - 1].start! || r.status === SKIPPED) continue;
-    if (attemptOf(r, runsOf)?.head?.id !== head.id) break;
-    out.push(r);
-  }
-  return out;
-}
-
-/**
- * Zincirin belirli bir başlangıcına ait çalışmalar: baştan aşağı, her çalışmayı başlatan öncül çalışması izlenerek
- * bulunur (toplam akış süresindeki eşleştirmenin aynısı). VE'ye başka kökten gelen girişler de geriye doğru eklenir.
- */
-export function chainRuns(root: RunRecord, t: number, groups: Map<string, Group[]>, children: ReturnType<typeof childrenOf>, runsOf: RunsOf): Map<string, RunRecord[]> {
-  const members = new Map<string, Map<string, RunRecord>>();
-  const has = (r: RunRecord) => !!members.get(r.taskId)?.has(r.id);
-  const add = (r: RunRecord) => (members.get(r.taskId) ?? members.set(r.taskId, new Map()).get(r.taskId)!).set(r.id, r);
-  const queue: RunRecord[] = [];
-  const forward = (r: RunRecord) => {
-    for (const a of attempts(r, runsOf)) if (!has(a) && runBegin(a) <= t) (add(a), queue.push(a));
-  };
-  const back = (r: RunRecord) => {
-    if (has(r)) return;
-    const as = attempts(r, runsOf).filter((a) => a.start! <= r.start!);
-    as.forEach(add);
-    for (const g of groups.get(r.taskId) ?? []) for (const p of matchGroup(g, runBegin(as[0]), runsOf)?.inputs ?? []) back(p.run);
-  };
-  forward(root);
-  while (queue.length) {
-    const m = queue.shift()!;
-    if (!m.stop) continue;
-    const stop = Date.parse(m.stop);
-    for (const { target, group } of children.get(m.taskId) ?? []) {
-      const until = stop + (group.windowMs ?? 0) + TRIGGER_SLACK_MS;
-      for (const c of runsOf(target)) {
-        const b = runBegin(c);
-        if (b < stop - 5_000 || b > Math.min(until, t) || has(c) || attemptOf(c, runsOf)) continue;
-        const hit = matchGroup(group, b, runsOf);
-        if (!hit?.inputs.some((p) => p.run.id === m.id)) continue;
-        forward(c);
-        for (const p of hit.inputs) back(p.run);
-      }
-    }
-  }
-  return new Map([...members].map(([id, rs]) => [id, [...rs.values()].sort((a, b) => (a.start! < b.start! ? -1 : 1))]));
-}
-
-/** Kökten aşağı doğru ulaşılan task'lar (kök dahil); yalnız başarı koşullu tetikleyiciler */
-export function downstreamOf(rootId: string, children: ReturnType<typeof childrenOf>): Set<string> {
-  const seen = new Set([rootId]);
-  const q = [rootId];
-  while (q.length) {
-    for (const { target, group } of children.get(q.shift()!) ?? []) {
-      if (seen.has(target) || group.sources.some((s) => s.state === 'fail')) continue;
-      seen.add(target);
-      q.push(target);
-    }
-  }
-  return seen;
-}
-
-
-<<<<<<<<<< BUNDLE END: server/src/runs/chain-run.ts >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: server/src/runs/flow.ts >>>>>>>>>>
 import { runBegin } from './queue';
@@ -13397,29 +13275,7 @@ export function flowTiming(taskId: string, at: number, groups: Map<string, Group
 /** Belirli bir (bitmiş) çalışmanın toplam akış süresi; bkz. flowTiming */
 export function flowOfRun(last: RunRecord, groups: Map<string, Group[]>, runsOf: (id: string) => RunRecord[], limitMin: number, memo: FlowMemo = new Map()): FlowTiming {
   const taskId = last.taskId;
-  const visiting = new Set<string>();
-  const origin = (tid: string, run: RunRecord): Origin => {
-    const k = run.id;
-    const m = memo.get(k);
-    if (m) return m;
-    // retry'ı öncül değil hata başlattı: zincir ilk denemeden geriye izlenir
-    const head = attemptOf(run, runsOf)?.head;
-    const s = runBegin(head ?? run);
-    let best: Origin = { head, start: s, root: tid, steps: 1 };
-    if (visiting.has(k)) return best;
-    visiting.add(k);
-    for (const g of groups.get(tid) ?? []) {
-      const m = matchGroup(g, s, runsOf);
-      for (const p of m?.inputs ?? []) {
-        const o = origin(p.tid, p.run);
-        if (o.start < best.start) best = { head, start: o.start, root: o.root, steps: o.steps + 1, prev: p, join: g.windowMs ? m : undefined };
-      }
-    }
-    visiting.delete(k);
-    memo.set(k, best);
-    return best;
-  };
-  const o = origin(taskId, last);
+  const o = originOf(last, groups, runsOf, memo);
   const chain: { hit: Hit; o: Origin }[] = [];
   let cur: Hit | undefined = { tid: taskId, run: last };
   for (let guard = 0; cur && guard < 200; guard++) {
@@ -13443,6 +13299,33 @@ export function flowOfRun(last: RunRecord, groups: Map<string, Group[]>, runsOf:
   };
 }
 
+/** Çalışmayı başlatan zincirin başı (çalışma sürüyor olabilir) */
+export function originOf(last: RunRecord, groups: Map<string, Group[]>, runsOf: (id: string) => RunRecord[], memo: FlowMemo): Origin {
+  const visiting = new Set<string>();
+  const origin = (tid: string, run: RunRecord): Origin => {
+    const k = run.id;
+    const m = memo.get(k);
+    if (m) return m;
+    // retry'ı öncül değil hata başlattı: zincir ilk denemeden geriye izlenir
+    const head = attemptOf(run, runsOf)?.head;
+    const s = runBegin(head ?? run);
+    let best: Origin = { head, start: s, root: tid, steps: 1 };
+    if (visiting.has(k)) return best;
+    visiting.add(k);
+    for (const g of groups.get(tid) ?? []) {
+      const m = matchGroup(g, s, runsOf);
+      for (const p of m?.inputs ?? []) {
+        const o = origin(p.tid, p.run);
+        if (o.start < best.start) best = { head, start: o.start, root: o.root, steps: o.steps + 1, prev: p, join: g.windowMs ? m : undefined };
+      }
+    }
+    visiting.delete(k);
+    memo.set(k, best);
+    return best;
+  };
+  return origin(last.taskId, last);
+}
+
 /** task → yukarı doğru ulaşılan kök task'lar (gelen etkin tetikleyicisi olmayanlar); yalnız başarı koşullu tetikleyiciler izlenir */
 export function rootsOf(groups: Map<string, Group[]>): Map<string, string[]> {
   const memo = new Map<string, string[]>();
@@ -13464,6 +13347,13 @@ export function rootsOf(groups: Map<string, Group[]>): Map<string, string[]> {
   };
   for (const t of groups.keys()) visit(t, new Set());
   return memo;
+}
+
+/** Task ve yukarı doğru tüm öncülleri */
+export function ancestorsOf(taskId: string, groups: Map<string, Group[]>): Set<string> {
+  const seen = new Set([taskId]);
+  for (const id of seen) for (const g of groups.get(id) ?? []) for (const s of g.sources) seen.add(s.taskId);
+  return seen;
 }
 
 <<<<<<<<<< BUNDLE END: server/src/runs/flow.ts >>>>>>>>>>
@@ -13555,6 +13445,122 @@ export function joinStatus(g: Group, r: JoinRound, comingAgain: (taskId: string)
 }
 
 <<<<<<<<<< BUNDLE END: server/src/runs/join.ts >>>>>>>>>>
+
+<<<<<<<<<< BUNDLE FILE: server/src/runs/plan.ts >>>>>>>>>>
+import type { RunRecord, Schedule } from '../graph/model';
+import { runBegin } from './queue';
+
+const DK = 60_000;
+const GUN = 1440;
+/** tetikle çalışmanın başı arasında kabul edilen en büyük fark */
+const TOLERANS_DK = 15;
+const ERKEN_MS = DK;
+/** Tek sorguda üretilecek en çok beklenen an (30 dakikada bir, 35 gün = 1680) */
+const EN_COK = 5_000;
+
+/** Yerel saat ("2026-01-01T06:00:00") → an; saat dilimi tanınmıyorsa NaN */
+function yerelden(gun: number, dkGun: number, tz: string): number {
+  const hedef = gun + dkGun * DK; // yerel saatin UTC gibi okunmuş hali
+  const fmt = saatDilimi(tz);
+  if (!fmt) return NaN;
+  const kayma = (t: number) => {
+    const p = Object.fromEntries(fmt.formatToParts(new Date(t)).map((x) => [x.type, Number(x.value)]));
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - t;
+  };
+  const ilk = hedef - kayma(hedef);
+  return hedef - kayma(ilk);
+}
+const dilimler = new Map<string, Intl.DateTimeFormat | null>();
+function saatDilimi(tz: string) {
+  let f = dilimler.get(tz);
+  if (f === undefined) {
+    try {
+      f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+    } catch {
+      f = null;
+    }
+    dilimler.set(tz, f);
+  }
+  return f;
+}
+
+/**
+ * Zamanlamanın [from, to] aralığındaki tetik anları. Yalnız anlamı kesin olanlar: her N dakika/saat/gün ve haftanın
+ * günleri. Aylık, bir kez, birden çok haftada bir ya da başka süzgeçli zamanlamalar için undefined.
+ */
+export function occurrences(s: Schedule, from: number, to: number): { times: number[]; everyMin: number } | undefined {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(s.startDate ?? '');
+  const inc = (s.incrementDescription ?? '').trim().split(/\s+/).map(Number);
+  if (!m || !s.timeZone || inc.length < 4 || inc.some((x) => !Number.isFinite(x))) return undefined;
+  const filtre = s.schemaFilterDescription?.length === 1 ? s.schemaFilterDescription[0].trim().split(/\s+/) : [];
+  if (s.schemaFilterDescription && (filtre.length < 4 || filtre.some((x, i) => i !== 3 && x !== '*' && x !== '-'))) return undefined;
+  const gunler = filtre[3] && filtre[3] !== '*' ? filtre[3].split(',').map(Number) : undefined;
+  if (gunler?.some((x) => !Number.isInteger(x) || x < 0 || x > 6)) return undefined;
+  let everyMin: number;
+  if (s.incrementOption === 3) {
+    if (!gunler || inc[3] > 1) return undefined;
+    everyMin = GUN;
+  } else if (s.incrementOption === 1 || s.incrementOption === 2 || s.incrementOption === 5) {
+    everyMin = inc[0] + inc[1] * 60 + inc[2] * GUN + inc[3] * 7 * GUN;
+    if (gunler && everyMin > GUN) return undefined;
+  } else return undefined;
+  if (everyMin < 5) return undefined;
+  const bas = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  const basDk = +m[4] * 60 + +m[5];
+  const son = s.expirationDate ? Math.min(to, Date.parse(`${s.expirationDate.slice(0, 19)}Z`) || to) : to;
+  const times: number[] = [];
+  // yerel saatte ilerlenir: yaz saatinde günlük tetik aynı saatte kalır
+  let n = Math.max(0, Math.floor((from - GUN * DK - bas - basDk * DK) / (everyMin * DK)));
+  for (let k = 0; k < EN_COK; k++, n++) {
+    const yerel = bas + (basDk + n * everyMin) * DK;
+    const gun = Math.floor(yerel / (GUN * DK)) * GUN * DK;
+    const t = yerelden(gun, (yerel - gun) / DK, s.timeZone);
+    if (!Number.isFinite(t)) return undefined;
+    if (t > son) break;
+    if (t >= from && (!gunler || gunler.includes(new Date(gun).getUTCDay()))) times.push(t);
+  }
+  return { times, everyMin };
+}
+
+/**
+ * Zamanı geldiği halde çalışma kaydı olmayan tetikler. O sırada task'ın önceki çalışması sürüyorsa busy: Qlik yenisini
+ * başlatmamış olabilir (gün içinde sık çalışan task'ta bu olağandır, listelenmez). Gün içinde art arda eksikler tek satırdır.
+ * runs: task'ın başlangıca göre sıralı kayıtları. İlk kayıttan öncesi bilinmez, aranmaz.
+ */
+export function missedRuns(taskId: string, schedules: Schedule[], runs: RunRecord[], from: number, to: number): RunRecord[] {
+  if (!runs.length) return [];
+  const out: RunRecord[] = [];
+  const begins = runs.map(runBegin);
+  for (const s of schedules) {
+    if (!s.enabled) continue;
+    const since = Math.max(from, Math.min(...begins), s.modifiedAt ? Date.parse(s.modifiedAt) || 0 : 0);
+    const o = occurrences(s, since, to);
+    if (!o) continue;
+    const tol = Math.min(TOLERANS_DK, o.everyMin / 2) * DK;
+    let acik: { rec: RunRecord; next: number } | undefined;
+    let i = 0;
+    o.times.forEach((t, k) => {
+      if (t + tol > to) return; // henüz gelmemiş olabilir
+      while (i < begins.length && begins[i] < t - ERKEN_MS) i++;
+      if (i < begins.length && begins[i] <= t + tol) return void (acik = undefined);
+      const busy = runs.slice(Math.max(0, i - 5), i).some((r) => !r.stop || Date.parse(r.stop) >= t - ERKEN_MS);
+      if (busy && o.everyMin < GUN) return void (acik = undefined);
+      const at = new Date(t).toISOString();
+      if (acik && acik.next === k && o.everyMin < GUN) {
+        acik.rec.stop = at;
+        acik.rec.missing!.count!++;
+        acik.next = k + 1;
+        return;
+      }
+      const rec: RunRecord = { id: `eksik-${s.id}-${t}`, taskId, status: 0, state: 'unknown', start: at, stop: at, missing: { why: 'plan', count: 1, ...(busy && { busy }) } };
+      out.push(rec);
+      acik = { rec, next: k + 1 };
+    });
+  }
+  return out;
+}
+
+<<<<<<<<<< BUNDLE END: server/src/runs/plan.ts >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: server/src/runs/queue.ts >>>>>>>>>>
 import type { RunRecord } from '../graph/model';
@@ -13654,6 +13660,9 @@ const acik = (r: RunRecord) => !r.stop && r.state === 'running';
  */
 const kanit = (r: RunRecord) => !!r.retry || (r.status !== SKIPPED && !(YARIM.has(r.status) && !!r.stop && ms(r.stop) - ms(r.start!) <= HEMEN_MS));
 
+/** Qlik hata alan task'ı hemen yeniden dener: arada bundan uzun boşluk varsa bir denemenin kaydı eksiktir */
+const RETRY_ARA_MS = 10 * 60_000;
+
 /** Bitişi bilinmiyor olarak işaretler; stop, bitmiş olabileceği en geç andır */
 export const kayip = (r: RunRecord, enGec: number): RunRecord => ({ ...r, state: 'unknown', lost: true, stop: iso(Math.max(enGec, ms(r.start!))), durationMs: undefined, queuedSince: undefined });
 
@@ -13662,17 +13671,18 @@ export const kayip = (r: RunRecord, enGec: number): RunRecord => ({ ...r, state:
  *  - QRS'te kapanışı görülemeyen kayıt sonsuza kadar "çalışıyor / yeniden deneniyor" kalmaz. Ardından retry geldiyse
  *    o anda hata almıştır; son denemeyse ve ilk denemenin kaydı daha sonra kapandıysa onunla birlikte bitmiştir
  *    (Qlik ilk kaydı tüm denemeler bitince de kapatabiliyor); hiçbiri yoksa sonucu bilinmiyordur.
+ *  - Bir retry'ın hemen öncesinde hata alan deneme yoksa o denemenin kaydı eksiktir: yerine "missing" satırı eklenir.
  *  - Sonraki deneme başladıktan sonra kapanan denemenin süresi, sonraki denemenin başında biter.
  */
 export function repairRuns(l: RunRecord[]): RunRecord[] {
-  if (!l.some((r, i) => acik(r) || r.lost || (l[i + 1]?.retry && r.stop && r.stop > l[i + 1].start!))) return l;
+  if (!l.some((r, i) => acik(r) || r.retry || r.lost || (l[i + 1]?.retry && r.stop && r.stop > l[i + 1].start!))) return l;
   const src = l.filter((r, i) => {
     // kuyruktayken tetiklenme anıyla saklanmış, sonra gerçek başlangıcıyla gelmiş aynı çalışma
     const n = l[i + 1];
     return !((acik(r) || r.lost) && n?.trigger && !n.retry && ms(n.trigger) <= ms(r.start!));
   });
   let bas: RunRecord | undefined; // retry dizisinin ilk denemesi (asıl kaydıyla)
-  return src.map((r, i) => {
+  const out = src.map((r, i): RunRecord => {
     if (r.status === SKIPPED) return r;
     if (!r.retry) bas = r;
     let next: RunRecord | undefined;
@@ -13685,6 +13695,19 @@ export function repairRuns(l: RunRecord[]): RunRecord[] {
     if (r.lost) return sinir !== undefined && sinir < ms(r.stop!) ? kayip(r, sinir) : r;
     return sinir === undefined ? r : kayip(r, sinir);
   });
+  for (let i = out.length - 1; i > 0; i--) {
+    const r = out[i];
+    if (!r.retry) continue;
+    let k = i - 1;
+    while (k >= 0 && out[k].status === SKIPPED) k--;
+    const once = out[k];
+    if (!once?.stop) continue;
+    const b = runBegin(r);
+    const ortak = { id: `eksik-${r.id}`, taskId: r.taskId, status: 0, state: 'fail' as const, stop: iso(b) };
+    if (once.state !== 'fail') out.splice(i, 0, { ...ortak, start: iso(b - 1000), missing: { why: 'retry', startUnknown: true } });
+    else if (b - ms(once.stop) > RETRY_ARA_MS) out.splice(i, 0, { ...ortak, start: once.stop, retry: true, missing: { why: 'retry' } });
+  }
+  return out;
 }
 
 <<<<<<<<<< BUNDLE END: server/src/runs/repair.ts >>>>>>>>>>
@@ -13720,7 +13743,7 @@ export function attemptOf(run: RunRecord, runsOf: RunsOf): { attempt: number; he
     const gap = p?.stop ? Date.parse(cur.start!) - Date.parse(p.stop) : NaN;
     const retry: boolean = !!cur.retry || (cur.trigger === undefined && p?.state === 'fail' && gap >= 0 && gap <= ESKI_RETRY_MS);
     if (!retry) break;
-    if (p?.state !== 'fail') return { attempt: n + 1 }; // önceki deneme geçmişte yok
+    if (p?.state !== 'fail' || p.missing?.startUnknown) return { attempt: n + 1 }; // önceki deneme geçmişte yok
     cur = p;
     n++;
   }
@@ -13915,7 +13938,7 @@ export class RunStore {
   }
 
   /** bir günün kayıtları (aynı kimliğin son satırı) */
-  private readDay(day: string, filter?: string): RunRecord[] {
+  private readDay(day: string, filter?: (line: string) => boolean): RunRecord[] {
     let text: string;
     try {
       text = fs.readFileSync(this.fileOf(day), 'utf8');
@@ -13924,7 +13947,7 @@ export class RunStore {
     }
     const m = new Map<string, RunRecord>();
     for (const line of text.split('\n')) {
-      if (!line || (filter && !line.includes(filter))) continue;
+      if (!line || (filter && !filter(line))) continue;
       try {
         const r = JSON.parse(line) as RunRecord;
         m.set(r.id, r);
@@ -14026,12 +14049,23 @@ export class RunStore {
 
   /** Bir task'ın tüm geçmişi (disk dahil, yeniden eskiye) */
   allForTask(taskId: string): RunRecord[] {
-    if (!this.dir) return [...this.forTask(taskId)].reverse();
-    const out = new Map<string, RunRecord>();
-    const needle = `"taskId":"${taskId}"`;
-    for (const d of this.days()) for (const r of this.readDay(d, needle)) if (r.taskId === taskId) out.set(r.id, r);
-    for (const r of this.forTask(taskId)) out.set(r.id, r);
-    return [...repairRuns(tekil([...out.values()].sort((a, b) => (a.start! < b.start! ? -1 : a.start! > b.start! ? 1 : 0))))].reverse();
+    return [...this.historyOf(new Set([taskId])).forTask(taskId)].reverse();
+  }
+
+  /** Verilen task'ların tüm geçmişi (disk dahil): günlük dosyalar bir kez okunur */
+  historyOf(taskIds: Set<string>): RunIndex {
+    if (!this.dir) return this.hot;
+    const idx = new RunIndex();
+    const key = '"taskId":"';
+    for (const d of this.days()) {
+      for (const r of this.readDay(d, (line) => {
+        const i = line.indexOf(key) + key.length;
+        return taskIds.has(line.slice(i, line.indexOf('"', i)));
+      }))
+        idx.set(r);
+    }
+    for (const r of this.hot.runs.values()) if (taskIds.has(r.taskId)) idx.set(r);
+    return idx;
   }
 
   oldest(): string | undefined {
@@ -14854,6 +14888,135 @@ describe('tamamlanmayan çalışmalar (Skipped, Aborted, Error, Reset)', () => {
 
 <<<<<<<<<< BUNDLE END: server/test/v13.spec.ts >>>>>>>>>>
 
+<<<<<<<<<< BUNDLE FILE: server/test/v14-eksik.spec.ts >>>>>>>>>>
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import type { RunRecord, Schedule } from '../src/graph/model';
+import { withRetry } from '../src/runs/flow';
+import { missedRuns, occurrences } from '../src/runs/plan';
+import { repairRuns } from '../src/runs/repair';
+import { RunStore } from '../src/runs/run-store';
+
+const SA = 3600_000;
+const T0 = Date.parse('2026-12-18T03:00:00Z'); // 18/12 06:00 İstanbul
+const T = (sa: number) => new Date(T0 + sa * SA).toISOString();
+const run = (s: number, e: number | undefined, status: number, o: Partial<RunRecord> = {}): RunRecord => ({
+  id: `r@${s}`, taskId: 't', status, state: e === undefined ? 'running' : status === 7 ? 'success' : 'fail', start: T(s), stop: e === undefined ? undefined : T(e), durationMs: e === undefined ? undefined : (e - s) * SA, trigger: T(s), queueMs: 0, ...o,
+});
+const R = { retry: true };
+const sch = (o: Partial<Schedule> = {}): Schedule => ({ id: 's', name: 's', enabled: true, label: '', startDate: '2026-01-01T06:00:00.000', timeZone: 'Asia/Baghdad', incrementOption: 2, incrementDescription: '0 0 1 0', schemaFilterDescription: ['* * - * * * * *'], ...o });
+const saat = (l: number[]) => l.map((t) => (t - T0) / SA);
+const ozet = (l: RunRecord[]) => l.map((r) => [(Date.parse(r.start!) - T0) / SA, r.missing]);
+
+describe('zamanlamanın tetik anları', () => {
+  it('her gün, yerel saatle', () => {
+    expect(saat(occurrences(sch(), T0 - SA, T0 + 49 * SA)!.times)).toEqual([0, 24, 48]);
+  });
+  it('yaz saatinde yerel saat aynı kalır', () => {
+    const o = occurrences(sch({ timeZone: 'Europe/Berlin' }), Date.parse('2026-03-28T00:00:00Z'), Date.parse('2026-03-30T00:00:00Z'))!;
+    expect(o.times.map((t) => new Date(t).toISOString())).toEqual(['2026-03-28T05:00:00.000Z', '2026-03-29T04:00:00.000Z']);
+  });
+  it('30 dakikada bir; haftanın günleri (18/12/2026 Cuma)', () => {
+    expect(saat(occurrences(sch({ incrementOption: 5, incrementDescription: '30 0 0 0' }), T0, T0 + SA)!.times)).toEqual([0, 0.5, 1]);
+    expect(saat(occurrences(sch({ incrementOption: 3, incrementDescription: '0 0 1 0', schemaFilterDescription: ['* * - 1,5 * * * *'] }), T0, T0 + 100 * SA)!.times)).toEqual([0, 72]);
+  });
+  it('anlamı kesin olmayan zamanlama için tahmin yapılmaz', () => {
+    expect(occurrences(sch({ incrementOption: 4 }), T0, T0 + SA)).toBeUndefined();
+    expect(occurrences(sch({ incrementOption: 0 }), T0, T0 + SA)).toBeUndefined();
+    expect(occurrences(sch({ schemaFilterDescription: ['* 8-18 - * * * * *'] }), T0, T0 + SA)).toBeUndefined();
+    expect(occurrences(sch({ timeZone: 'Yok/Boyle' }), T0, T0 + SA)).toBeUndefined();
+  });
+});
+
+describe('eksik kayıtlar', () => {
+  // 24 saatlik zaman aşımına takılan günlük task
+  const ham = [
+    run(0, 16.4, 8),
+    run(40.7, 40.7, 11, R), // ikinci deneme (16,4 → 40,7) kayıtta yok
+    run(48, 120, 6),
+    run(72, 96, 6, R),
+    run(96, undefined, 2, R),
+    run(144, 145, 7),
+  ];
+  const l = repairRuns(ham);
+
+  it('hata ile sonraki deneme arasındaki kayıp deneme eklenir ve deneme sayısına girer', () => {
+    expect(ozet(l.filter((r) => r.missing))).toEqual([[16.4, { why: 'retry' }]]);
+    expect(l[1].stop).toBe(T(40.7));
+    expect(withRetry(l[2], () => l)).toMatchObject({ attempt: 3, retryMs: 40.7 * SA, firstStart: T(0) });
+  });
+  it('retry öncesinde hiç hata yoksa ilk deneme eksiktir, başlangıcı bilinmez; geçmişin başında aranmaz', () => {
+    const x = repairRuns([run(0, 1, 7), run(5, 6, 7, R)]);
+    expect(x[1].missing).toEqual({ why: 'retry', startUnknown: true });
+    expect(withRetry(x[2], () => x)).toMatchObject({ attempt: 2 });
+    expect(withRetry(x[2], () => x).retryMs).toBeUndefined();
+    expect(repairRuns([run(5, 6, 7, R)])).toHaveLength(1);
+  });
+  it('hemen ardından gelen retry için eksik eklenmez', () => {
+    expect(repairRuns([run(0, 1, 8), run(1.01, 2, 7, R)]).some((r) => r.missing)).toBe(false);
+  });
+  it('zamanı geldiği halde kaydı olmayan günler; önceki çalışma sürüyorsa belirtilir', () => {
+    expect(ozet(missedRuns('t', [sch()], l, 0, T0 + 193 * SA))).toEqual([
+      [24, { why: 'plan', count: 1, busy: true }],
+      [120, { why: 'plan', count: 1, busy: true }],
+      [168, { why: 'plan', count: 1 }],
+      [192, { why: 'plan', count: 1 }],
+    ]);
+  });
+  it('son okumadan sonrası, pasif zamanlama ve zamanlama değişmeden öncesi aranmaz', () => {
+    expect(missedRuns('t', [sch()], l, 0, T0 + 168.1 * SA).map((r) => r.start)).not.toContain(T(168));
+    expect(missedRuns('t', [sch({ enabled: false })], l, 0, T0 + 193 * SA)).toEqual([]);
+    expect(ozet(missedRuns('t', [sch({ modifiedAt: T(170) })], l, 0, T0 + 193 * SA)).map((x) => x[0])).toEqual([192]);
+    expect(missedRuns('t', [sch()], [], 0, T0 + 193 * SA)).toEqual([]);
+  });
+  it('gün içinde art arda eksikler tek satır; süren çalışma sırasında geçen tetikler listelenmez', () => {
+    const s = sch({ incrementOption: 5, incrementDescription: '30 0 0 0' });
+    const runs = [run(0, 1.2, 7), run(1.5, 1.6, 7), run(4, 4.1, 7)];
+    const m = missedRuns('t', [s], runs, 0, T0 + 4.4 * SA);
+    expect(ozet(m)).toEqual([[2, { why: 'plan', count: 4 }]]);
+    expect(m[0].stop).toBe(T(3.5));
+  });
+});
+
+describe('task günlüğü', () => {
+  const now = Date.now();
+  const iso = (dk: number) => new Date(now - dk * 60_000).toISOString();
+  const rt = (id: string) => ({ id, name: `T_${id}`, enabled: true, app: { id: `app-${id}`, name: id } });
+  const res = (id: string, taskID: string, s: number, e?: number) => ({ id, taskID, status: e === undefined ? 2 : 7, startTime: iso(s), stopTime: e === undefined ? '1753-01-01T00:00:00.000Z' : iso(e), duration: 0 });
+  it('her çalışma zincirinin başlangıcıyla gelir (süren dahil); görülemeyen kökün kimliği verilmez', async () => {
+    const { OrtamService } = await import('../src/ortam/ortam.service');
+    const { loadConfig } = await import('../src/config');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qta-'));
+    const ce = (id: string, target: string, src: string) => ({ id, name: id, enabled: true, compositeRules: [{ ruleState: 1, reloadTask: { id: src } }], reloadTask: { id: target } });
+    const svc = new OrtamService(loadConfig({ server: { dataDir: dir }, ortamlar: [{ id: 'p', ad: 'P', runsPollSeconds: 0 }] }), () => ({
+      kind: 'mock',
+      load: async () => ({ reloadTasks: ['z', 'a', 'c'].map(rt), externalProgramTasks: [], schemaEvents: [], compositeEvents: [ce('1', 'a', 'z'), ce('2', 'c', 'a')] }) as never,
+      loadRuns: async () => [res('z1', 'z', 600, 590), res('a1', 'a', 590, 570), res('c1', 'c', 570, 560), res('c0', 'c', 300, 290), res('z2', 'z', 60, 50), res('a2', 'a', 50, 20), res('c2', 'c', 20)] as never,
+    }));
+    await svc.refresh('p');
+    const bekle = [[iso(60), 'z', 3], [iso(300), 'c', 1], [iso(600), 'z', 3]];
+    for (const tum of [false, true]) expect(svc.taskRuns('p', 'c', tum).runs.map((r) => [r.chain!.start, r.chain!.rootTaskId, r.chain!.steps])).toEqual(bekle);
+    expect(svc.taskRuns('p', 'c', false, new Set(['c'])).runs[0].chain!.rootTaskId).toBe('');
+    svc.onModuleDestroy();
+    fs.rmSync(dir, { recursive: true });
+  });
+  it('saklanan dosyaya eksik kayıt yazılmaz', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qta-'));
+    const s = new RunStore(dir, 365, 365, T0 + 50 * SA);
+    const d = (sa: number, m: string) => ({ detailCreatedDate: T(sa), message: m });
+    s.merge([
+      { id: 'r1', taskID: 't', status: 8, startTime: T(0), stopTime: T(16), duration: 0 },
+      { id: 'r2', taskID: 't', status: 7, startTime: T(40), stopTime: T(41), duration: 0, details: [d(40, 'Changing task state from Retry to Started')] },
+    ], T0 + 50 * SA);
+    expect(s.forTask('t')).toHaveLength(3);
+    expect(fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('')).not.toContain('missing');
+    fs.rmSync(dir, { recursive: true });
+  });
+});
+
+<<<<<<<<<< BUNDLE END: server/test/v14-eksik.spec.ts >>>>>>>>>>
+
 <<<<<<<<<< BUNDLE FILE: server/test/v14-kayip.spec.ts >>>>>>>>>>
 import * as fs from 'fs';
 import * as os from 'os';
@@ -14954,7 +15117,6 @@ describe('çalışma deposu', () => {
 <<<<<<<<<< BUNDLE FILE: server/test/v14.spec.ts >>>>>>>>>>
 import type { RunRecord, TaskStatusAt } from '../src/graph/model';
 import { blockedResolver } from '../src/runs/blocked';
-import { chainRuns, chainStarts, childrenOf, downstreamOf } from '../src/runs/chain-run';
 import type { Group } from '../src/runs/flow';
 import { joinRound, joinStatus } from '../src/runs/join';
 
@@ -15041,45 +15203,6 @@ describe('VE dolunca bekleyen task', () => {
   });
 });
 
-describe('zincirin bir başlangıcı', () => {
-  // z → a ─┐
-  //        VE → c → d      y (başka kök) → b
-  const groups = new Map<string, Group[]>([
-    ['z', []],
-    ['y', []],
-    ['a', [tek('z')]],
-    ['b', [tek('y')]],
-    ['c', [ve(['a', 'b'])]],
-    ['d', [tek('c')]],
-  ]);
-  const ch = childrenOf(groups);
-  const runs = [
-    run('z', 0, 1), run('y', 0, 5), run('a', 1, 10), run('b', 5, 30), run('c', 31, 40), run('d', 41, 50),
-    run('z', 300, 301), run('y', 300, 305), run('a', 301, 310), run('b', 305, 330), run('c', 331, 340),
-  ];
-  const uye = (root: RunRecord, min: number, rs = runs) => [...chainRuns(root, at(min), groups, ch, by(rs)).values()].flat().map((r) => r.id).sort();
-
-  it('yalnız o başlangıcın çalışmaları; VE\'ye başka kökten gelen giriş de dahil', () => {
-    expect(uye(runs[0], 1000)).toEqual(['a@1', 'b@5', 'c@31', 'd@41', 'y@0', 'z@0']);
-    expect(uye(runs[6], 1000)).toEqual(['a@301', 'b@305', 'c@331', 'y@300', 'z@300']);
-  });
-  it('seçilen andan sonra başlayanlar yok', () => {
-    expect(uye(runs[0], 20)).toEqual(['a@1', 'z@0']);
-  });
-  it('retry denemesi aynı zincir çalışmasında kalır, ayrı başlangıç sayılmaz', () => {
-    const rs = [run('z', 0, 5, 'fail'), { ...run('z', 6, 10), retry: true } as RunRecord, run('a', 10, 20)];
-    const l = chainStarts('z', at(100), by(rs));
-    expect(l.map((r) => r.id)).toEqual(['z@0']);
-    expect(uye(l[0], 100, rs)).toEqual(['a@10', 'z@0', 'z@6']);
-  });
-  it('başlangıçlar yeniden eskiye; atlanan (Skipped) başlangıç değildir', () => {
-    const rs = [...runs, { ...run('z', 400, 400), status: 9, state: 'skipped' } as RunRecord];
-    expect(chainStarts('z', at(1000), by(rs)).map((r) => r.id)).toEqual(['z@300', 'z@0']);
-    expect(chainStarts('z', at(100), by(rs)).map((r) => r.id)).toEqual(['z@0']);
-    expect([...downstreamOf('z', ch)].sort()).toEqual(['a', 'c', 'd', 'z']);
-  });
-});
-
 describe('servis: durum yanıtı', () => {
   const dk = (now: number) => (minAgo: number) => new Date(now - minAgo * DK).toISOString();
   const rt = (id: string) => ({ id, name: `T_${id}`, enabled: true, app: { id: `app-${id}`, name: `App ${id}`, stream: { id: 'S', name: 'S' } } });
@@ -15099,7 +15222,7 @@ describe('servis: durum yanıtı', () => {
   const res = (iso: (m: number) => string) => (id: string, taskID: string, status: number, s: number, e?: number) => ({ id, executionID: id, taskID, status, startTime: iso(s), stopTime: e === undefined ? '1753-01-01T00:00:00.000Z' : iso(e), duration: 0 });
   const HEPSI = ['z', 'a', 'b', 'c', 'd'];
 
-  it('VE süresi dolunca sonraki task "bekliyor" görünmez; seçilen zincir başlangıcına göre durum', async () => {
+  it('VE süresi dolunca sonraki task "bekliyor" görünmez', async () => {
     const { svc, now } = await kur((iso) => {
       const r = res(iso);
       return [
@@ -15118,26 +15241,6 @@ describe('servis: durum yanıtı', () => {
     expect(once.joins['join:v']).toMatchObject({ state: 'waiting', missing: ['b'] });
     // görülemeyen task'ın kimliği sızmaz
     expect(svc.status('p', undefined, ['a', 'c'], 'dar').joins['join:v'].missing).toEqual(['']);
-
-    expect(svc.chainStarts('p', ['d'], undefined, new Set(HEPSI)).map((x) => x.runId)).toEqual(['z2', 'z1']);
-    const eski = svc.status('p', undefined, HEPSI, '', { rootTaskId: 'z', runId: 'z1' });
-    expect(Object.fromEntries(HEPSI.map((x) => [x, eski.statuses[x].last?.id]))).toEqual({ z: 'z1', a: 'a1', b: 'b1', c: 'c1', d: 'd1' });
-    expect(eski.chainRun).toMatchObject({ runId: 'z1', active: false, start: new Date(now - 600 * DK).toISOString() });
-    expect(eski.chainRun!.runs).toHaveLength(5);
-    const yeni = svc.status('p', undefined, HEPSI, '', { rootTaskId: 'z', runId: 'z2' });
-    expect(yeni.statuses.b.state).toBe('fail');
-    expect(yeni.statuses.c.state).toBe('blocked');
-    expect(() => svc.status('p', undefined, HEPSI, '', { rootTaskId: 'z', runId: 'yok' })).toThrow();
-    svc.onModuleDestroy();
-  });
-
-  it('seçilen zincir çalışmasında sırası hiç gelmeyen task "çalışmadı" olur', async () => {
-    const { svc } = await kur((iso) => {
-      const r = res(iso);
-      return [r('z1', 'z', 8, 600, 599)];
-    });
-    const s = svc.status('p', undefined, HEPSI, '', { rootTaskId: 'z', runId: 'z1' });
-    expect(s.statuses.a).toMatchObject({ state: 'unknown', notInRun: true });
     svc.onModuleDestroy();
   });
 });
@@ -15409,7 +15512,7 @@ if (written + skipped === 0) {
 <<<<<<<<<< BUNDLE END: web/package.json >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: web/src/api.ts >>>>>>>>>>
-import type { ChainStart, GraphResponse, RunRecord, StatusResponse } from './core/types';
+import type { GraphResponse, RunRecord, StatusResponse } from './core/types';
 
 export interface OrtamInfo {
   id: string;
@@ -15452,9 +15555,7 @@ export const login = (kullanici: string, sifre: string) => call<{ ok: boolean; u
 export const logout = () => call<{ ok: boolean }>('POST', 'api/logout');
 export const fetchGraph = (ortam: string) => call<GraphResponse>('GET', `api/graph?${q({ ortam })}`);
 export const refreshGraph = (ortam: string) => call<GraphResponse>('POST', `api/refresh?${q({ ortam })}`);
-/** chain verilirse durumlar yalnız zincirin o başlangıcına göre */
-export const fetchStatus = (ortam: string, at?: string, chain?: Pick<ChainStart, 'rootTaskId' | 'runId'>) => call<StatusResponse>('GET', `api/status?${q({ ortam, at, kok: chain?.rootTaskId, calisma: chain?.runId })}`);
-export const fetchChainStarts = (ortam: string, taskIds: string[], at?: string) => call<{ starts: ChainStart[] }>('GET', `api/chain-starts?${q({ ortam, taskIds: taskIds.join(','), at })}`);
+export const fetchStatus = (ortam: string, at?: string) => call<StatusResponse>('GET', `api/status?${q({ ortam, at })}`);
 export const fetchTaskRuns = (ortam: string, taskId: string, tum = false) => call<{ runs: RunRecord[]; more?: boolean }>('GET', `api/runs/task?${q({ ortam, taskId, tum: tum ? '1' : undefined })}`);
 /** taskIds null: görülebilen tüm task'lar */
 export const fetchRunsBetween = (ortam: string, from: string, to: string, taskIds: string[] | null) =>
@@ -15466,14 +15567,14 @@ export const fetchRunsBetween = (ortam: string, from: string, to: string, taskId
 import { ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { fetchChainStarts, fetchGraph, fetchMe, fetchStatus, LoginRequired, logout, refreshGraph, type Me } from './api';
+import { fetchGraph, fetchMe, fetchStatus, LoginRequired, logout, refreshGraph, type Me } from './api';
 import { Details } from './components/Details';
 import { EDGE_BLUE, FlowView } from './components/FlowView';
 import { Login } from './components/Login';
 import { RunsPanel } from './components/RunsPanel';
 import { Sidebar } from './components/Sidebar';
-import { ago, fmtShort, fmtTime, indexGraph, incompleteWarnings, isOr, joinWarnings,  longFlowWarnings, queueWarnings, retryWarnings, subgraph, taskView, type TaskFilter, type ViewMode } from './core/traverse';
-import type { Chain, ChainStart, GraphResponse, GraphWarning, MashupNode, StatusResponse } from './core/types';
+import { ago, fmtTime, indexGraph, incompleteWarnings, isOr, joinWarnings, longFlowWarnings, queueWarnings, retryWarnings, subgraph, taskView, type TaskFilter, type ViewMode } from './core/traverse';
+import type { Chain, GraphResponse, GraphWarning, MashupNode, StatusResponse } from './core/types';
 import { CollapsedStrip, PanelBtns, Splitter, useLayout } from './ui/Layout';
 
 const MODES: { id: ViewMode; label: string; title: string }[] = [
@@ -15483,12 +15584,11 @@ const MODES: { id: ViewMode; label: string; title: string }[] = [
   { id: 'chain', label: 'Tüm zincir', title: 'Bağlı olduğu zincirin tamamı' },
 ];
 
-/** Adres çubuğu: #o=<ortam>&f=<id,id>&m=<mode>&t=<zaman>&z=<kök>~<çalışma> (bağlantı paylaşılabilsin) */
-function readHash(): { ortam?: string; focus: string[]; mode?: ViewMode; at?: string; chain?: Pick<ChainStart, 'rootTaskId' | 'runId'> } {
+/** Adres çubuğu: #o=<ortam>&f=<id,id>&m=<mode>&t=<zaman> (bağlantı paylaşılabilsin) */
+function readHash(): { ortam?: string; focus: string[]; mode?: ViewMode; at?: string } {
   const p = new URLSearchParams(window.location.hash.slice(1));
   const m = p.get('m') as ViewMode | null;
-  const [rootTaskId, runId] = (p.get('z') ?? '').split('~');
-  return { ortam: p.get('o') ?? undefined, focus: (p.get('f') ?? '').split(',').filter(Boolean), mode: m && MODES.some((x) => x.id === m) ? m : undefined, at: p.get('t') ?? undefined, chain: rootTaskId && runId ? { rootTaskId, runId } : undefined };
+  return { ortam: p.get('o') ?? undefined, focus: (p.get('f') ?? '').split(',').filter(Boolean), mode: m && MODES.some((x) => x.id === m) ? m : undefined, at: p.get('t') ?? undefined };
 }
 
 /** datetime-local değeri (yerel saat) */
@@ -15581,10 +15681,6 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
   const [now, setNow] = useState(Date.now());
   const [atInput, setAtInput] = useState(init.at ?? '');
   const [status, setStatus] = useState<StatusResponse>();
-  /** zincirin seçilen başlangıcı (yoksa her task'ın seçilen andaki son durumu) ve ona göre durumlar */
-  const [chain, setChain] = useState(init.chain);
-  const [chainStatus, setChainStatus] = useState<StatusResponse>();
-  const [starts, setStarts] = useState<ChainStart[]>([]);
   const [focus, setFocus] = useState<string[]>(init.focus);
   const [mode, setMode] = useState<ViewMode>(init.mode ?? 'both');
   const [showDisabled, setShowDisabled] = useState(true);
@@ -15631,8 +15727,6 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
     localStorage.setItem('qta.ortam', ortam);
     setResp(undefined);
     setStatus(undefined);
-    setChainStatus(undefined);
-    setStarts([]);
     void load(false);
   }, [ortam]); // eslint-disable-line react-hooks/exhaustive-deps
   // graf: ortamın önbellek süresi dolunca yeniden ister (sunucu önbelleği)
@@ -15667,45 +15761,15 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
     if (me.ortamlar.length > 1) p.set('o', ortam);
     if (focus.length) (p.set('f', focus.join(',')), p.set('m', mode));
     if (atInput) p.set('t', atInput);
-    if (chain && focus.length) p.set('z', `${chain.rootTaskId}~${chain.runId}`);
     const h = p.toString();
     if (window.location.hash.slice(1) !== h) history.replaceState(null, '', h ? `#${h}` : window.location.pathname + window.location.search);
-  }, [focus, mode, ortam, atInput, chain, me.ortamlar.length]);
+  }, [focus, mode, ortam, atInput, me.ortamlar.length]);
 
   const sub = useMemo(() => (ix ? subgraph(ix, focus, mode, showDisabled) : undefined), [ix, focus, mode, showDisabled]);
   const visibleTasks = useMemo(() => (!sub || !ix ? [] : focus.length ? sub.nodeIds.filter((id) => ix.tasks.has(id)) : [...ix.tasks.keys()]), [sub, ix, focus]);
   const [allRuns, setAllRuns] = useState(false);
-
-  // odaktaki task'ların zincir başlangıçları; seçili başlangıç bu odağa ait değilse kaldırılır
-  const chainTasks = useMemo(() => (ix ? [...new Set(focus.flatMap((id) => ix.mashups.get(id)?.taskIds ?? ix.joins.get(id)?.target ?? id))] : []), [ix, focus]);
-  const atIso = atInput ? new Date(atInput).toISOString() : undefined;
-  useEffect(() => {
-    if (!chainTasks.length) return setStarts([]);
-    let on = true;
-    fetchChainStarts(ortam, chainTasks, atIso)
-      .then(({ starts: l }) => {
-        if (!on) return;
-        setStarts(l);
-        setChain((c) => (c && l.some((x) => x.rootTaskId === c.rootTaskId && x.runId === c.runId) ? c : undefined));
-      })
-      .catch(handle);
-    return () => {
-      on = false;
-    };
-  }, [ortam, chainTasks, atIso, status?.runsUpdatedAt, handle]);
-  useEffect(() => {
-    if (!chain || !focus.length) return setChainStatus(undefined);
-    let on = true;
-    fetchStatus(ortam, atIso, chain)
-      .then((r) => on && setChainStatus(r))
-      .catch((e) => (handle(e), on && setChain(undefined)));
-    return () => {
-      on = false;
-    };
-  }, [ortam, chain, !focus.length, atIso, status?.runsUpdatedAt, handle]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chainRun = chain ? chainStatus?.chainRun : undefined;
   const runsPanel =
-    ix && <RunsPanel ix={ix} ortam={ortam} taskIds={visibleTasks} all={allRuns || !focus.length} at={at} live={!atInput} version={status?.runsUpdatedAt} onSelect={(id) => select(id)} rangeH={rangeH} setRangeH={setRangeH} onScope={setAllRuns} canScope={focus.length > 0} chain={chainRun} />;
+    ix && <RunsPanel ix={ix} ortam={ortam} taskIds={visibleTasks} all={allRuns || !focus.length} at={at} live={!atInput} version={status?.runsUpdatedAt} onSelect={(id) => select(id)} rangeH={rangeH} setRangeH={setRangeH} onScope={setAllRuns} canScope={focus.length > 0} />;
 
   const select = (id: string | undefined) => {
     setSelected(id);
@@ -15737,18 +15801,15 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
   const focusName = focus.length === 1 ? (ix?.tasks.get(focus[0])?.name ?? ix?.mashups.get(focus[0])?.key) : focus.length > 1 ? `${focus.length} task` : '';
   const selName = selected ? (ix?.tasks.get(selected)?.name ?? (ix?.mashups.get(selected) ? 'Mashup app' : ix?.joins.get(selected) ? 'VE birleşmesi' : isOr(selected) ? 'VEYA birleşmesi' : '')) : '';
   const statuses = status?.statuses ?? {};
-  /** tuval ve ayrıntı: zincir başlangıcı seçiliyse yalnız o çalışma */
-  const shown = (chainRun && chainStatus) || status;
-  const viewStatuses = shown?.statuses ?? {};
   const counts = useMemo(() => {
     const c = { running: 0, queued: 0, retry: 0, incomplete: 0, fail: 0, success: 0, pending: 0, unknown: 0 };
     for (const id of visibleTasks) {
-      const v = taskView(viewStatuses[id], at);
+      const v = taskView(statuses[id], at);
       c[v]++;
       if (v === 'retry') c.running++;
     }
     return c;
-  }, [visibleTasks, viewStatuses, at]);
+  }, [visibleTasks, statuses, at]);
 
   const L = lay.left;
   const R = lay.right;
@@ -15874,23 +15935,6 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                     </button>
                   ))}
                 </div>
-                <label className={`chain-pick ${chain ? 'on' : ''}`} title="Zincirin hangi başlangıcı görüntülensin? Seçince kartlar, ayrıntı ve günlük yalnız o başlangıçla çalışan task'ları gösterir.">
-                  ⛓ Zincir başlangıcı
-                  <select
-                    value={chain ? `${chain.rootTaskId}~${chain.runId}` : ''}
-                    onChange={(e) => {
-                      const x = starts.find((s) => `${s.rootTaskId}~${s.runId}` === e.target.value);
-                      setChain(x && { rootTaskId: x.rootTaskId, runId: x.runId });
-                    }}
-                  >
-                    <option value="">Her task'ın son durumu</option>
-                    {starts.map((s) => (
-                      <option key={`${s.rootTaskId}~${s.runId}`} value={`${s.rootTaskId}~${s.runId}`}>
-                        {fmtShort(s.start, at)} · {ix.tasks.get(s.rootTaskId)?.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
                 <label className="chk">
                   <input type="checkbox" checked={showDisabled} onChange={(e) => setShowDisabled(e.target.checked)} /> Pasifleri göster
                 </label>
@@ -15908,7 +15952,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
               <div className="flow">
                 {focus.length ? (
                   <ReactFlowProvider>
-                    <FlowView ix={ix} sub={sub} focus={focus} selected={selected} showDisabled={showDisabled} statuses={viewStatuses} joins={shown?.joins ?? {}} chain={chainRun} at={at} posKey={`qta.konum.${ortam}`} onSelect={select} onFocus={focusTask} fitKey={fitKey} tam={tam === 'canvas'} onTam={() => maximize('canvas')} />
+                    <FlowView ix={ix} sub={sub} focus={focus} selected={selected} showDisabled={showDisabled} statuses={statuses} joins={status?.joins ?? {}} at={at} posKey={`qta.konum.${ortam}`} onSelect={select} onFocus={focusTask} fitKey={fitKey} tam={tam === 'canvas'} onTam={() => maximize('canvas')} />
                   </ReactFlowProvider>
                 ) : (
                   <div className="empty">Akışı görmek için soldan task, zincir, mashup ya da uyarı seçin.</div>
@@ -15961,7 +16005,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
                 <PanelBtns side="right" tam={tam === 'right'} onCollapse={() => toggle('right')} onTam={() => maximize('right')} />
                 <div className="ptitle">Ayrıntı</div>
                 {selected ? (
-                  <Details ix={ix} id={selected} ortam={ortam} status={viewStatuses[selected]} joins={shown?.joins ?? {}} at={at} runsVersion={status?.runsUpdatedAt} onFocus={focusTask} />
+                  <Details ix={ix} id={selected} ortam={ortam} status={statuses[selected]} joins={status?.joins ?? {}} at={at} runsVersion={status?.runsUpdatedAt} onFocus={focusTask} />
                 ) : (
                   <p className="muted pad">Tuvalde bir kart seçin.</p>
                 )}
@@ -15998,7 +16042,7 @@ function Main({ me, onLogout, onSessionLost }: { me: Me; onLogout: () => void; o
 <<<<<<<<<< BUNDLE FILE: web/src/components/Details.tsx >>>>>>>>>>
 import { Fragment, useEffect, useState } from 'react';
 import { fetchTaskRuns } from '../api';
-import { fmtDate, fmtShort, fmtTime, formatBytes, formatDuration, formatWindow, incompleteOf, runView, taskView, VIEW_LABEL, loadMs, queueAt, isOr, orTarget, retryRun, totalMs, triggersOf, type GraphIndex } from '../core/traverse';
+import { fmtDate, fmtShort, fmtTime, formatBytes, formatDuration, formatWindow, incompleteOf, runView, taskView, VIEW_LABEL, loadMs, queueAt, isOr, orTarget, missingText, retryRun, sinceChain, totalMs, triggersOf, type GraphIndex } from '../core/traverse';
 import type { FlowEdge, FlowStep, JoinStatusAt, RunRecord, TaskStatusAt } from '../core/types';
 import { QueueCell } from './QueueCell';
 
@@ -16014,12 +16058,15 @@ interface Props {
   onFocus: (id: string) => void;
 }
 
-/** Task'ın depodaki tüm çalışmaları */
-function TaskRuns({ ortam, taskId, version, at }: { ortam: string; taskId: string; version?: string; at: number }) {
+const GORUNUM_KEY = 'qta.gunluk.zincir';
+
+/** Task'ın günlüğü: başlangıç ve toplam, task'ın kendi başlangıcına ya da zincirin başlangıcına göre */
+function TaskRuns({ ortam, taskId, version, at, name, onFocus }: { ortam: string; taskId: string; version?: string; at: number; name: (id: string) => string; onFocus: (id: string) => void }) {
   const [runs, setRuns] = useState<RunRecord[]>();
   const [more, setMore] = useState(false);
   const [tum, setTum] = useState(false);
   const [err, setErr] = useState<string>();
+  const [zincir, setZincir] = useState(() => localStorage.getItem(GORUNUM_KEY) === '1');
   useEffect(() => setTum(false), [ortam, taskId]);
   useEffect(() => {
     let live = true;
@@ -16038,37 +16085,101 @@ function TaskRuns({ ortam, taskId, version, at }: { ortam: string; taskId: strin
     </button>
   );
   if (!runs.length) return <><p className="muted">Son günlerde kayıtlı çalışma yok</p>{btn}</>;
+  const now = Date.now();
+  const sec = (v: boolean) => (localStorage.setItem(GORUNUM_KEY, v ? '1' : '0'), setZincir(v));
+  const sonuc = (r: RunRecord) => {
+    const q = incompleteOf(r, now);
+    return (
+      <td>
+        <span className={`pill st-${runView(r, now)} ${r.missing || r.lost ? 'yok' : ''}`} title={q?.text}>{q?.name ?? VIEW_LABEL[runView(r, now)]}</span>
+        {r.attempt && <span className="muted" title={`${r.attempt}. deneme`}> ↻{r.attempt}</span>}
+      </td>
+    );
+  };
   return (
     <>
-    <table className="runs">
-      <thead>
-        <tr>
-          <th>Başlangıç</th>
-          <th>Sonuç</th>
-          <th>Kuyruk</th>
-          <th title="Kuyruk + önceki denemeler (retry) + yükleme">Toplam</th>
-          <th>Node</th>
-        </tr>
-      </thead>
-      <tbody>
-        {runs.map((r) => (
-          <tr key={r.id} className={Date.parse(r.start!) > at ? 'future' : ''} title={`Bitiş: ${r.lost ? 'bilinmiyor' : fmtTime(r.stop) || '-'}\nQRS durum kodu: ${r.status}`}>
-            <td>{fmtShort(r.start, Date.now())}</td>
-            <td>
-              <span className={`pill st-${runView(r, Date.now())}`} title={incompleteOf(r, Date.now())?.text}>{incompleteOf(r, Date.now())?.name ?? VIEW_LABEL[runView(r, Date.now())]}</span>
-              {r.attempt && <span className="muted" title={`${r.attempt}. deneme`}> ↻{r.attempt}</span>}
-            </td>
-            <QueueCell run={r} at={Date.now()} />
-            <td title={`Yükleme: ${formatDuration(loadMs(r, Date.now())) || '-'}${r.retryMs ? `\nÖnceki denemeler: ${formatDuration(r.retryMs)}` : ''}`}>
-              {totalMs(r, Date.now()) === undefined ? '-' : formatDuration(totalMs(r, Date.now()))}
-              {!!r.retryMs && totalMs(r, Date.now()) !== undefined && <div className="small muted" title="Yalnız bu denemenin süresi; üstteki toplam ilk denemenin başından sayılır">deneme {formatDuration(totalMs(r, Date.now())! - r.retryMs)}</div>}
-            </td>
-            <td className="muted" title={r.node}>{r.node ?? '-'}</td>
+      <div className="seg small gunluk-seg">
+        <button className={zincir ? '' : 'on'} onClick={() => sec(false)} title="Başlangıç ve toplam süre bu task'ın kendi çalışmasına göre">
+          Task başlangıcı
+        </button>
+        <button className={zincir ? 'on' : ''} onClick={() => sec(true)} title="Her çalışma, onu başlatan zincirin başlangıcıyla; toplam süre zincirin başından bu task'ın bitişine kadar">
+          Zincir başlangıcı
+        </button>
+      </div>
+      <table className="runs">
+        <thead>
+          <tr>
+            <th>{zincir ? 'Zincir başlangıcı' : 'Başlangıç'}</th>
+            {zincir && <th title="Bu task'ın başlangıcı ve zincirin başından geçen süre">Task</th>}
+            <th>Sonuç</th>
+            {!zincir && <th>Kuyruk</th>}
+            <th title={zincir ? "Zincirin başından bu task'ın bitişine" : 'Kuyruk + önceki denemeler (retry) + yükleme'}>{zincir ? 'Zincirden beri' : 'Toplam'}</th>
+            <th>Node</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
-    {btn}
+        </thead>
+        <tbody>
+          {runs.map((r) => {
+            if (r.missing) {
+              const m = r.missing;
+              return (
+                <tr key={r.id} className={`eksik ${Date.parse(r.start!) > at ? 'future' : ''}`} title={missingText(r)}>
+                  <td>{m.startUnknown ? `${fmtShort(r.stop, now)} öncesi` : fmtShort(r.start, now)}</td>
+                  {zincir && <td className="muted">-</td>}
+                  {sonuc(r)}
+                  <td className="muted small wrap" colSpan={zincir ? 2 : 3}>
+                    {m.why === 'retry' ? 'eksik deneme' : m.busy ? 'kayıt yok, önceki çalışma sürüyordu' : (m.count ?? 1) > 1 ? `kayıt yok, ${m.count} tetik (son ${fmtShort(r.stop, now)})` : 'kayıt yok'}
+                  </td>
+                </tr>
+              );
+            }
+            const t = totalMs(r, now);
+            const c = r.chain;
+            const bitti = !r.stop || r.lost ? undefined : Date.parse(r.stop);
+            return (
+              <tr key={r.id} className={Date.parse(r.start!) > at ? 'future' : ''} title={`Bitiş: ${r.lost ? 'bilinmiyor' : fmtTime(r.stop) || '-'}\nQRS durum kodu: ${r.status}`}>
+                {zincir ? (
+                  <>
+                    <td>
+                      {fmtShort(c?.start ?? r.start, now)}
+                      <div className="small muted kok">
+                        {!c || c.steps < 2 ? (
+                          'bu task ile başladı'
+                        ) : c.rootTaskId ? (
+                          <a href="#" title={`${name(c.rootTaskId)} ile başladı (${c.steps} task)`} onClick={(ev) => (ev.preventDefault(), onFocus(c.rootTaskId))}>
+                            {name(c.rootTaskId)}
+                          </a>
+                        ) : (
+                          name('')
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      {fmtShort(r.start, now)}
+                      {c && c.steps > 1 && <div className="small muted">{sinceChain(r, c)}</div>}
+                    </td>
+                  </>
+                ) : (
+                  <td>{fmtShort(r.start, now)}</td>
+                )}
+                {sonuc(r)}
+                {zincir ? (
+                  <td>{r.lost ? '-' : formatDuration((bitti ?? now) - Date.parse(c?.start ?? r.start!))}</td>
+                ) : (
+                  <>
+                    <QueueCell run={r} at={now} />
+                    <td title={`Yükleme: ${formatDuration(loadMs(r, now)) || '-'}${r.retryMs ? `\nÖnceki denemeler: ${formatDuration(r.retryMs)}` : ''}`}>
+                      {t === undefined ? '-' : formatDuration(t)}
+                      {!!r.retryMs && t !== undefined && <div className="small muted" title="Yalnız bu denemenin süresi; üstteki toplam ilk denemenin başından sayılır">deneme {formatDuration(t - r.retryMs)}</div>}
+                    </td>
+                  </>
+                )}
+                <td className="muted">{r.node ?? '-'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {btn}
     </>
   );
 }
@@ -16265,9 +16376,7 @@ export function Details({ ix, id, ortam, status, joins, at, runsVersion, onFocus
               {status?.blocked?.joinId && ' (VE süresi doldu)'}
             </b>
             <span className="small">
-              {status?.notInRun
-                ? ' · seçilen zincir çalışmasında yer almadı'
-                : status?.blocked?.joinId
+              {status?.blocked?.joinId
                 ? ` · VE'nin süresi${jn?.windowMinutes ? ` (${formatWindow(jn.windowMinutes)})` : ''} doldu, ${fmtShort(status.blocked.at, at)}${js?.missing.length ? `; sağlanmayan: ${js.missing.map(name).join(', ')}` : ''}. Bu turda çalışmayacak.`
                 : status?.blocked
                 ? ` · ${status.blocked.via ? name(status.blocked.via) : 'öncülü'}, VE süresi dolduğu için çalışmayacak; bu task da çalışmayacak`
@@ -16472,7 +16581,7 @@ export function Details({ ix, id, ortam, status, joins, at, runsVersion, onFocus
 
           <section>
             <h4>Çalışma günlüğü</h4>
-            <TaskRuns ortam={ortam} taskId={t.id} version={runsVersion} at={at} />
+            <TaskRuns ortam={ortam} taskId={t.id} version={runsVersion} at={at} name={name} onFocus={onFocus} />
             <p className="small muted">QRS her task için yalnız son birkaç çalışmayı tutar; bu liste uygulamanın kendi biriktirdiği geçmiştir.</p>
           </section>
           <button className="primary" onClick={() => onFocus(t.id)}>
@@ -16595,7 +16704,7 @@ import { Background, ControlButton, Controls, MarkerType, MiniMap, ReactFlow, ty
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { layeredLayout } from '../core/layout';
 import { isOr, orId, orTarget, triggersOf, type GraphIndex, type SubGraph } from '../core/traverse';
-import type { ChainStart, JoinStatusAt, TaskStatusAt } from '../core/types';
+import type { JoinStatusAt, TaskStatusAt } from '../core/types';
 import { JOIN_H, JOIN_W, MASHUP_H, MASHUP_W, nodeTypes, SCHED_H, SCHED_W, TASK_H, TASK_W } from './nodes';
 
 interface Props {
@@ -16606,8 +16715,6 @@ interface Props {
   showDisabled: boolean;
   statuses: Record<string, TaskStatusAt>;
   joins: Record<string, JoinStatusAt>;
-  /** zincirin belirli bir başlangıcı görüntüleniyor */
-  chain?: ChainStart;
   at: number;
   /** sürüklenen konumların saklandığı anahtar (ortam başına) */
   posKey: string;
@@ -16647,7 +16754,7 @@ export function readPrefs(): CanvasPrefs {
   }
 }
 
-export function FlowView({ ix, sub, focus, selected, showDisabled, statuses, joins, chain, at, posKey, onSelect, onFocus, fitKey, tam, onTam }: Props) {
+export function FlowView({ ix, sub, focus, selected, showDisabled, statuses, joins, at, posKey, onSelect, onFocus, fitKey, tam, onTam }: Props) {
   const [saved, setSaved] = useState<Pos>(() => readPos(posKey));
   const [prefs, setPrefs] = useState<CanvasPrefs>(readPrefs);
   const [menu, setMenu] = useState(false);
@@ -16694,7 +16801,7 @@ export function FlowView({ ix, sub, focus, selected, showDisabled, statuses, joi
           nodes.push({ id: sid, type: 'sched', position: place(sid), data: { labels: sch.map((s) => s.label + (s.enabled ? '' : ' (pasif)')), enabled }, selectable: false });
           edges.push({ id: `es:${id}`, source: sid, target: ors.has(orId(id)) ? orId(id) : id, type: 'default', style: { stroke: enabled ? '#8da2bd' : OFF, strokeDasharray: '2 4' }, selectable: false });
         }
-        nodes.push({ id, type: 'task', position: place(id), data: { task: t, severity: ix.severity.get(id), focus: focus.includes(id), selected: selected === id, status: statuses[id], at, chain } });
+        nodes.push({ id, type: 'task', position: place(id), data: { task: t, severity: ix.severity.get(id), focus: focus.includes(id), selected: selected === id, status: statuses[id], at } });
         continue;
       }
       if (isOr(id)) {
@@ -16726,7 +16833,7 @@ export function FlowView({ ix, sub, focus, selected, showDisabled, statuses, joi
       });
     }
     return { nodes, edges };
-  }, [ix, sub, focus, selected, showDisabled, statuses, joins, chain, at, layout, saved, prefs.autoLayout]);
+  }, [ix, sub, focus, selected, showDisabled, statuses, joins, at, layout, saved, prefs.autoLayout]);
 
   const [nodes, setNodes] = useState<Node[]>(base.nodes);
   useEffect(() => setNodes(base.nodes), [base.nodes]);
@@ -16864,8 +16971,8 @@ export function Login({ mode, onDone, message }: { mode: string; onDone: () => v
 
 <<<<<<<<<< BUNDLE FILE: web/src/components/nodes.tsx >>>>>>>>>>
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { fmtShort, formatDuration, formatWindow, incompleteOf, queueAt, runView, sinceChain, taskView, totalMs, VIEW_LABEL } from '../core/traverse';
-import type { ChainStart, JoinNode, JoinStatusAt, MashupNode, TaskNode, TaskStatusAt } from '../core/types';
+import { fmtShort, formatDuration, formatWindow, incompleteOf, queueAt, runView, taskView, totalMs, VIEW_LABEL } from '../core/traverse';
+import type { JoinNode, JoinStatusAt, MashupNode, TaskNode, TaskStatusAt } from '../core/types';
 
 export const TASK_W = 260;
 export const TASK_H = 92;
@@ -16884,8 +16991,6 @@ export interface TaskData extends Record<string, unknown> {
   status?: TaskStatusAt;
   /** seçilen an (ms) */
   at: number;
-  /** zincirin belirli bir başlangıcı görüntüleniyor */
-  chain?: ChainStart;
 }
 export interface JoinData extends Record<string, unknown> {
   join: JoinNode;
@@ -16911,26 +17016,14 @@ export interface MashupData extends Record<string, unknown> {
 const SEV_ICON = { error: '⛔', warn: '⚠️', info: 'ℹ️' } as const;
 
 /** Kart altındaki son yükleme satırı (seçilen ana göre) */
-function RunLine({ s, at, chain }: { s?: TaskStatusAt; at: number; chain?: ChainStart }) {
+function RunLine({ s, at }: { s?: TaskStatusAt; at: number }) {
   if (!s) return <div className="qn-run muted">Çalışma kaydı yok</div>;
-  if (s.notInRun)
-    return (
-      <div className="qn-run muted" title="Seçilen zincir çalışmasında bu task çalışmadı">
-        bu zincirde çalışmadı
-      </div>
-    );
   if (s.blocked)
     return (
       <div className="qn-run" title={s.blocked.joinId ? "VE'nin süresi, tüm girişler bitmeden doldu; task bu turda çalışmayacak" : 'Önündeki task, VE süresi dolduğu için çalışmayacak; bu task da çalışmayacak'}>
         ⌛ {s.blocked.joinId ? 'VE süresi doldu' : 'öncülü çalışmayacak'} · {fmtShort(s.blocked.at, at)}
       </div>
     );
-  const plus = chain ? (
-    <span className="qn-flow" title="Zincirin başlangıcından bu task'ın başlangıcına">
-      {' '}
-      · {sinceChain(s.running ?? s.last, chain)}
-    </span>
-  ) : null;
   const v = taskView(s, at);
   const q = queueAt(s.running, at);
   const y = v === 'incomplete' ? incompleteOf(s.running ?? s.last, at) : undefined;
@@ -16956,7 +17049,6 @@ function RunLine({ s, at, chain }: { s?: TaskStatusAt; at: number; chain?: Chain
     return (
       <div className="qn-run" title={s.last ? `Önceki: ${fmtShort(s.last.start, at)} · ${formatDuration(totalMs(s.last, at))} · ${VIEW_LABEL[runView(s.last, at)]}` : undefined}>
         ▶ {fmtShort(s.running.start, at)}'ten beri · {formatDuration(at - Date.parse(s.running.start!))}
-        {plus}
       </div>
     );
   if (s.state === 'pending' && s.pending)
@@ -16969,15 +17061,15 @@ function RunLine({ s, at, chain }: { s?: TaskStatusAt; at: number; chain?: Chain
   if (!l) return <div className="qn-run muted">Çalışma kaydı yok</div>;
   return (
     <div className="qn-run" title={`Başlangıç ${l.start}\nBitiş ${l.stop}`}>
-      {v === 'fail' ? '✖' : v === 'success' ? '✔' : '?'} {fmtShort(l.start, at)} · {formatDuration(totalMs(l, at)) || 'sonucu alınamadı'}
+      {v === 'fail' ? '✖' : v === 'success' ? '✔' : '?'} {fmtShort(l.start, at)} · {formatDuration(totalMs(l, at)) || 'durumu bilinmiyor'}
       {l.attempt && <span title={`${l.attempt}. denemede; süreye önceki denemeler dahil`}> · ↻{l.attempt}</span>}
-      {plus ?? (s.flow && s.flow.steps > 1 && <span className="qn-flow"> · akış {formatDuration(s.flow.durationMs)}</span>)}
+      {s.flow && s.flow.steps > 1 && <span className="qn-flow"> · akış {formatDuration(s.flow.durationMs)}</span>}
     </div>
   );
 }
 
 export function TaskCard({ data }: NodeProps) {
-  const { task: t, severity, focus, selected, status, at, chain } = data as TaskData;
+  const { task: t, severity, focus, selected, status, at } = data as TaskData;
   const v = taskView(status, at);
   const cls = ['qn-task', t.type, `st-${v}`, t.enabled ? '' : 'disabled', focus ? 'focus' : '', selected ? 'selected' : ''].join(' ');
   return (
@@ -17007,7 +17099,7 @@ export function TaskCard({ data }: NodeProps) {
           </span>
         )}
       </div>
-      <RunLine s={status} at={at} chain={chain} />
+      <RunLine s={status} at={at} />
       <Handle type="source" position={Position.Right} />
     </div>
   );
@@ -17122,8 +17214,8 @@ export function QueueCell({ run, at }: { run: RunRecord; at: number }) {
 <<<<<<<<<< BUNDLE FILE: web/src/components/RunsPanel.tsx >>>>>>>>>>
 import { useEffect, useMemo, useState } from 'react';
 import { fetchRunsBetween } from '../api';
-import { fmtShort, formatDuration, loadMs, matchPerson, norm, incompleteOf, runView, sinceChain, totalMs, VIEW_LABEL, type GraphIndex } from '../core/traverse';
-import type { RunRecord, StatusResponse } from '../core/types';
+import { fmtShort, formatDuration, loadMs, matchPerson, norm, incompleteOf, runView, totalMs, VIEW_LABEL, type GraphIndex } from '../core/traverse';
+import type { RunRecord } from '../core/types';
 import { PersonSelect } from './PersonSelect';
 import { QueueCell } from './QueueCell';
 
@@ -17141,8 +17233,6 @@ interface Props {
   onScope: (all: boolean) => void;
   /** tuvalde bir seçim var: Görünüm kapsamı kullanılabilir */
   canScope: boolean;
-  /** görünümde zincirin belirli bir başlangıcı seçili: yalnız o çalışmanın kayıtları */
-  chain?: StatusResponse['chainRun'];
 }
 
 const RANGES = [
@@ -17158,10 +17248,8 @@ const PAGE = 300;
 /**
  * Çalışma günlüğü: görünümdeki task'ların ya da (all) tüm ortamın seçilen andan önceki çalışmaları.
  */
-export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect, rangeH, setRangeH, onScope, canScope, chain: chainRun }: Props) {
-  const chain = all ? undefined : chainRun;
-  const [fetched, setRuns] = useState<RunRecord[]>();
-  const runs = useMemo(() => (chain ? chain.runs.filter((r) => taskIds.includes(r.taskId)) : fetched), [chain, fetched, taskIds]);
+export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect, rangeH, setRangeH, onScope, canScope }: Props) {
+  const [runs, setRuns] = useState<RunRecord[]>();
   const [total, setTotal] = useState(0);
   const [err, setErr] = useState<string>();
   const [only, setOnly] = useState<Durum[]>([]);
@@ -17173,7 +17261,6 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
   // "şimdi" modunda yalnız çalışmalar yeniden okununca, geçmiş bir anda o an değişince yeniden istenir
   const when = live ? version : at;
   useEffect(() => {
-    if (chain) return;
     if (!all && !taskIds.length) return setRuns([]);
     let on = true;
     fetchRunsBetween(ortam, new Date(at - rangeH * 3600_000).toISOString(), new Date(at).toISOString(), all ? null : taskIds)
@@ -17182,7 +17269,7 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
     return () => {
       on = false;
     };
-  }, [ortam, ids, when, rangeH, !chain]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ortam, ids, when, rangeH]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setLimit(PAGE), [ortam, ids, rangeH, only, q, node, person]);
 
   const uyar = (r: RunRecord) => {
@@ -17213,19 +17300,13 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
             Tüm ortam
           </button>
         </div>
-        {chain ? (
-          <span className="chain-tag" title="Yalnız bu zincir çalışmasının kayıtları">
-            ⛓ {fmtShort(chain.start, at)} başlayan zincir
-          </span>
-        ) : (
-          <select value={rangeH} onChange={(e) => setRangeH(Number(e.target.value))}>
-            {RANGES.map((r) => (
-              <option key={r.h} value={r.h}>
-                {r.label}
-              </option>
-            ))}
-          </select>
-        )}
+        <select value={rangeH} onChange={(e) => setRangeH(Number(e.target.value))}>
+          {RANGES.map((r) => (
+            <option key={r.h} value={r.h}>
+              {r.label}
+            </option>
+          ))}
+        </select>
         {(['running', 'queued', 'retry', 'incomplete', 'fail', 'success'] as const).map((s) => (
           <button key={s} className={`chip ${only.includes(s) ? 'on' : ''}`} onClick={() => toggle(s)} title={s === 'retry' ? 'Hata sonrası yeniden denemeler (sonucu ne olursa olsun)' : s === 'incomplete' ? 'Skipped, Aborted, Error, Reset ve iptal edilmekte olanlar' : 'Birden çoğu birlikte seçilebilir'}>
             {s === 'retry' ? 'Retry' : VIEW_LABEL[s]}
@@ -17241,7 +17322,7 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
         <PersonSelect tasks={tasks} value={person} onChange={setPerson} />
         <span className="muted small">
           {shown.length} çalışma · {all ? 'tüm ortam' : `görünümdeki ${taskIds.length} task`}
-          {!chain && runs && total > runs.length && ` · en yeni ${runs.length} / ${total} kayıt, aralığı daraltın`}
+          {runs && total > runs.length && ` · en yeni ${runs.length} / ${total} kayıt, aralığı daraltın`}
         </span>
       </div>
       {err ? (
@@ -17260,7 +17341,7 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
                 <th className="c-ad">Task</th>
                 <th className="c-ad">App</th>
                 <th className="c-node">Node</th>
-                <th className={chain ? 'c-zincir' : ''}>Başlangıç</th>
+                <th>Başlangıç</th>
                 <th>Bitiş</th>
                 <th>Kuyruk</th>
                 <th title="İlk denemenin başından bu denemenin başına kadar geçen süre">Retry</th>
@@ -17283,11 +17364,8 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
                     <td className="muted" title={r.node}>
                       {r.node ?? '-'}
                     </td>
-                    <td>
-                      {fmtShort(r.start, at)}
-                      {chain && <span className="muted" title="Zincirin başlangıcından bu çalışmanın başlangıcına"> {sinceChain(r, chain)}</span>}
-                    </td>
-                    <td>{end ? (r.lost ? '?' : fmtShort(end, at)) : '…'}</td>
+                    <td>{r.missing?.startUnknown ? '?' : fmtShort(r.start, at)}</td>
+                    <td>{r.missing ? ((r.missing.count ?? 1) > 1 ? `${r.missing.count} tetik` : '-') : end ? (r.lost ? '?' : fmtShort(end, at)) : '…'}</td>
                     <QueueCell run={r} at={at} />
                     <td className={r.attempt ? 'orange' : 'muted'} title={r.firstStart && `İlk deneme ${fmtShort(r.firstStart, at)}`}>
                       {r.retryMs !== undefined ? formatDuration(r.retryMs) : r.attempt ? '?' : '-'}
@@ -17295,7 +17373,7 @@ export function RunsPanel({ ix, ortam, taskIds, all, at, live, version, onSelect
                     <td>{formatDuration(loadMs(r, at)) || '-'}</td>
                     <td>{formatDuration(totalMs(r, at)) || '-'}</td>
                     <td>
-                      <span className={`pill st-${v}`} title={incompleteOf(r, at)?.text}>{incompleteOf(r, at)?.name ?? (v === 'retry' ? 'Çalışıyor' : VIEW_LABEL[v])}</span>
+                      <span className={`pill st-${v} ${r.missing || r.lost ? 'yok' : ''}`} title={incompleteOf(r, at)?.text}>{incompleteOf(r, at)?.name ?? (v === 'retry' ? 'Çalışıyor' : VIEW_LABEL[v])}</span>
                       {r.attempt && <span className="muted" title={`${r.attempt}. deneme`}> ↻{r.attempt}</span>}
                     </td>
                   </tr>
@@ -17780,7 +17858,7 @@ export function layeredLayout(nodes: LNode[], edges: LEdge[], opt: { gapX?: numb
 <<<<<<<<<< BUNDLE END: web/src/core/layout.ts >>>>>>>>>>
 
 <<<<<<<<<< BUNDLE FILE: web/src/core/traverse.ts >>>>>>>>>>
-import type { ChainStart, RunRecord, RunState, FlowEdge, FlowGraph, GraphWarning, JoinNode, JoinStatusAt, MashupNode, TaskNode, TaskStatusAt } from './types';
+import type { RunRecord, RunState, FlowEdge, FlowGraph, GraphWarning, JoinNode, JoinStatusAt, MashupNode, TaskNode, TaskStatusAt } from './types';
 
 export type ViewMode = 'up' | 'down' | 'both' | 'chain';
 
@@ -18075,6 +18153,7 @@ export const VIEW_LABEL: Record<View, string> = {
 
 /** Çalışmanın `at` anındaki durumu */
 export function runView(r: RunRecord, at: number): View {
+  if (r.missing) return 'incomplete';
   const ended = !!r.stop && Date.parse(r.stop) <= at;
   // bitmiş kaydın iptali, daha önceki bir anda henüz olmamıştı; bitmemiş kayıtta 4/5 iptal sürüyor demektir
   if ((r.lost && ended) || (INCOMPLETE[r.status] && (ended || !r.stop))) return 'incomplete';
@@ -18083,10 +18162,20 @@ export function runView(r: RunRecord, at: number): View {
   return r.attempt ? 'retry' : 'running';
 }
 
+/** Eksik kaydın açıklaması */
+export function missingText(r: RunRecord): string {
+  const m = r.missing;
+  if (!m) return '';
+  if (m.why === 'retry') return "çalışma kaydı yok: sonraki deneme bunun ardından başlamış, ama bu denemenin kaydı QRS'ten okunamamış";
+  if (m.busy) return 'zamanı geldiğinde çalışma kaydı oluşmamış; önceki çalışma hâlâ sürüyordu, Qlik yenisini başlatmamış olabilir';
+  return `zamanlamaya göre ${(m.count ?? 1) > 1 ? `${m.count} kez ` : ''}çalışmalıydı, çalışma kaydı yok`;
+}
+
 /** "Tamamlanmadı" görünen çalışmanın Qlik durumu */
 export function incompleteOf(r: RunRecord | undefined, at: number): { name: string; text: string } | undefined {
   if (!r || runView(r, at) !== 'incomplete') return undefined;
-  if (r.lost) return { name: 'Sonucu alınamadı', text: `bitişi QRS'ten okunamadı; en geç ${fmtShort(r.stop, at)} itibarıyla bitmişti` };
+  if (r.missing) return { name: 'Durumu bilinmiyor', text: missingText(r) };
+  if (r.lost) return { name: 'Durumu bilinmiyor', text: `bitişi QRS'ten okunamadı; en geç ${fmtShort(r.stop, at)} itibarıyla bitmişti` };
   const x = INCOMPLETE[r.status];
   const text = [x?.text, r.reason].filter(Boolean).join(': ') + (r.closedBy ? " (kapanış ilk denemenin kaydından)" : '');
   return x && { ...x, text };
@@ -18104,7 +18193,7 @@ export function taskView(s: TaskStatusAt | undefined, at: number): View {
 export function totalMs(r: RunRecord, at: number): number | undefined {
   const end = r.stop && Date.parse(r.stop) <= at ? Date.parse(r.stop) : undefined;
   const wait = r.retryMs ?? 0;
-  if (r.lost && end) return undefined; // ne zaman bittiği bilinmiyor
+  if (r.missing || (r.lost && end)) return undefined; // ne zaman bittiği bilinmiyor
   if (!end) return wait + Math.max(0, at - beginOf(r));
   if (r.trigger) return wait + Math.max(0, end - beginOf(r));
   return r.durationMs === undefined ? undefined : wait + r.durationMs;
@@ -18190,7 +18279,7 @@ export function joinWarnings(g: FlowGraph, statuses: Record<string, TaskStatusAt
 }
 
 /** Zincirin başından bu çalışmanın başına: "+23 dk" */
-export const sinceChain = (r: RunRecord | undefined, chain: ChainStart | undefined) => (r && chain ? `+${formatDuration(Math.max(0, beginOf(r) - Date.parse(chain.start)))}` : '');
+export const sinceChain = (r: RunRecord | undefined, chain: RunRecord['chain']) => (r && chain ? `+${formatDuration(Math.max(0, beginOf(r) - Date.parse(chain.start)))}` : '');
 
 export function formatWindow(min: number): string {
   if (!min) return '';
@@ -18316,10 +18405,6 @@ header .updated .muted { color: #a9bbd4; }
 .qn-join-st { position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 10px; padding: 0 5px; border-radius: 7px; background: #fff; border: 1px solid #cfc4ea; color: #5b3fa8; }
 .qn-join-st.expired { border-color: #c98a2b; color: #8a4b00; font-weight: 600; }
 .qn-join-st.fired { border-color: #8fcca2; color: #1f7a3d; }
-.chain-pick { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; }
-.chain-pick select { max-width: 260px; }
-.chain-pick.on select { background: #e3edf9; border-color: #3d6fb6; font-weight: 600; }
-.chain-tag { font-size: 12.5px; padding: 3px 8px; border-radius: 6px; background: #e3edf9; border: 1px solid #3d6fb6; }
 .qn-join-ve { font-weight: 700; color: #5b3fa8; font-size: 13px; }
 .qn-join-w { font-size: 10px; color: #6b5a99; }
 .qn-sched { width: 170px; height: 34px; display: flex; align-items: center; padding: 0 8px; background: #f0f4f9; border: 1px solid #c3cfdd; border-radius: 17px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #33475b; }
@@ -18499,11 +18584,16 @@ table.runs.wide tbody tr:hover { background: #f3f7fc; }
 .seg.small button { padding: 2px 8px; font-size: 12px; }
 .flow-steps tr.ve-row td { background: #f7f2fd; vertical-align: top; }
 .orange { color: #a84b00; font-weight: 600; }
+table.runs tr.eksik td { background: #fafbfc; }
+table.runs td.wrap { white-space: normal; }
+table.runs .kok { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+.pill.yok { background: #fff; border-style: dashed; color: #52606d; }
+.gunluk-seg { margin-bottom: 6px; }
 table.runs.wide { table-layout: fixed; }
 table.runs.wide th { width: 98px; }
 table.runs.wide th.c-ad { width: auto; }
+table.runs.wide th:last-child { width: 128px; }
 table.runs.wide th.c-node { width: 120px; }
-table.runs.wide th.c-zincir { width: 170px; }
 table.runs.wide td { overflow: hidden; text-overflow: ellipsis; }
 .runs-panel { container-type: inline-size; }
 .runs-panel .runs-scroll { overflow-x: hidden; }
@@ -18952,7 +19042,7 @@ describe('VEYA ve VE süresi (v1.4)', () => {
   });
   it('zincirin başından itibaren süre', () => {
     const r = { id: 'r', taskId: 'a', status: 7, state: 'success' as const, start: '2026-12-22T10:23:00.000Z', stop: '2026-12-22T10:30:00.000Z' };
-    expect(sinceChain(r, { rootTaskId: 'z', runId: 'z1', start: '2026-12-22T10:00:00.000Z' })).toBe('+23 dk');
+    expect(sinceChain(r, { rootTaskId: 'z', steps: 2, start: '2026-12-22T10:00:00.000Z' })).toBe('+23 dk');
   });
 });
 
