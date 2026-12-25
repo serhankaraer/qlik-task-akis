@@ -48,14 +48,12 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
     {
       "id": "prod", "ad": "Prod",
       "qrs": { "url": "https://qlik-prod.sirket.local:4242", "certDir": "./certs/prod" },
-      "mashup": { "configUrl": "https://mashup.sirket.local/ortak/app-config.js" },
-      "cacheMinutes": 10
+      "mashup": { "configUrl": "https://mashup.sirket.local/ortak/app-config.js" }
     },
     {
       "id": "test", "ad": "Test",
       "qrs": { "url": "https://qlik-test.sirket.local:4242", "certDir": "./certs/test" },
-      "mashup": { "configUrl": "https://mashup-test.sirket.local/ortak/app-config.js" },
-      "cacheMinutes": 5
+      "mashup": { "configUrl": "https://mashup-test.sirket.local/ortak/app-config.js" }
     }
   ],
   "auth": {
@@ -70,9 +68,12 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
 - `ortamlar` listesindeki her kayıt ayrı bir Qlik Sense repository'sidir; ekranın üstündeki **Ortam** listesinden seçilir.
   Ortak QRS ayarları `qrs` altında, ortama özel olanlar her ortamın `qrs` alanında (üstüne yazılır).
   Ortak ortam varsayılanları `ortamVarsayilan` altındadır.
-- `cacheMinutes`: o ortamın task/tetikleyici önbellek süresi (dk). Üst çubukta QRS'ten son okuma zamanı ve
-  önbellek süresi görünür; **⟳ Yenile** hemen okur. 0: yalnız açılışta ve Yenile ile.
-- `runsPollSeconds`: çalışma sonuçlarının (`/qrs/executionresult/full`) okunma aralığı (varsayılan 300 sn = 5 dk). Bir task bu aralıkta 4'ten çok çalışırsa aradaki çalışmalar geçmişe girmez.
+- **Qlik'in okunması** (üst düzey `cache.minutes`, varsayılan 5): sunucu bütün ortamların Qlik verisini (task, app,
+  tetikleyici, mashup config ve çalışma sonuçları) birlikte, saatin 5'in katı dakikalarında (:00, :05, :10…) kendisi
+  okur; açılışta da bir kez okur. **Kullanıcı istekleri Qlik'e hiç gitmez**: ekranlar ve **⟳ Yenile** yalnız sunucudaki
+  son okumayı getirir. Okuma hata alırsa eski veri hata notuyla kalır, bir sonraki 5 dakikada yeniden denenir. 0: yalnız açılışta.
+  Eski sürümlerin ortam bazlı `cacheMinutes` / `runsPollSeconds` ayarları ve `GRAPH_CACHE_MINUTES` artık kullanılmaz; dosyada kalmaları sorun çıkarmaz.
+- Çalışma sonuçları (`/qrs/executionresult/full`): bir task iki okuma arasında 4'ten çok çalışırsa aradaki çalışmalar geçmişe girmez.
   QRS her task için yalnız son ~4 çalışmayı tuttuğu için uygulama sonuçları kendisi biriktirir (bkz. *Çalışma geçmişi*).
   Geçmiş zaman sorgusu bu birikime dayanır; uygulamanın çalışmaya başlamasından önceki anlar "bilinmiyor" görünür.
 - `zenaTags`: Zena'nın tetiklediği task'lara QMC'de verilen tag adları (varsayılan `Zena`, büyük/küçük harf duyarsız).
@@ -86,7 +87,7 @@ güncellemesinde korunur). Başka bir dosya için `CONFIG_FILE=...` ortam deği�
 - Sertifikalar: QMC > Certificates > Export, "Platform-independent PEM", şifresiz. `root.pem`, `client.pem`,
   `client_key.pem`; her ortam için ayrı klasör verilebilir (`certDir`). `*.pem` git ve bundle dışında kalır.
 - Ortam değişkenleri: `PORT`, `CONFIG_FILE`, `AUTH_MODE`, `QRS_MODE` (tüm ortamlar için qrs|mock), `QRS_USER_DIRECTORY`,
-  `QRS_USER_ID`, `QRS_CERT_DIR`, `GRAPH_CACHE_MINUTES`. `QRS_URL` ortak varsayılandır (url'si boş ortamlar kullanır; tek ortamlı kurulum için yeterli).
+  `QRS_USER_ID`, `QRS_CERT_DIR`. `QRS_URL` ortak varsayılandır (url'si boş ortamlar kullanır; tek ortamlı kurulum için yeterli).
 
 ### Çalışma geçmişi
 
@@ -151,14 +152,14 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 
 ![Giriş](docs/01-giris.png)
 
-- **Üst çubuk:** ortam seçimi, **Şimdi / tarih + saat + dakika** seçici (24 saat; dakika 5'er), sayılar, QRS'ten son okuma zamanı + önbellek süresi,
-  çalışmaların son okunma zamanı, **⟳ Yenile** (graf + mashup config + çalışmalar), kullanıcı ve Çıkış.
+- **Üst çubuk:** ortam seçimi, **Şimdi / tarih + saat + dakika** seçici (24 saat; dakika 5'er), sayılar, QRS'ten son okuma zamanı + okuma aralığı,
+  çalışmaların son okunma zamanı, **⟳ Yenile** (sunucudaki son okumayı getirir, Qlik'e istek göndermez), kullanıcı ve Çıkış.
 - **Zaman sorgusu:** kartlar seçilen andaki duruma göre renklenir: pastel **yeşil** başarılı, **sarı** çalışıyor,
   **kırmızı** hatalı, düz çerçeveli beyaz kayıt yok. **Kesikli çerçeveli beyaz, öncül bekliyor:** zincirin başındaki task, bu task'ın son
   çalışmasından sonra yeniden başlamış; önündeki task'lar henüz bitmemiştir ve önceki çalışması kartta gösterilmez
   ("⏳ öncül bekliyor · zincir 23:16'da başladı"). Yalnız "hata verince" tetiklenen task'lar (bildirim vb.) sıra beklemez.
   Kartın altında o andaki son yüklemenin başlangıcı ve süresi (ya da
-  "…'ten beri" çalışma süresi) yazar. "Şimdi" modunda durumlar `runsPollSeconds` aralığıyla tazelenir.
+  "…'ten beri" çalışma süresi) yazar. "Şimdi" modunda durumlar sunucunun 5 dakikalık okumasıyla tazelenir.
 - **Toplam akış süresi:** kartta "akış …" olarak, ayrıntıda başlangıç task'ı ve adım sayısıyla. Son başarılı
   yüklemeden geriye doğru öncüller izlenir: her tetikleyici için, bu çalışma başlamadan en fazla 10 dk önce koşulu
   sağlayarak biten öncül çalışması aranır. VE'yi son biten giriş tetikler: yalnız onun hemen önce bitmiş olması
@@ -203,7 +204,7 @@ ya da yalnız deneme için `auth.ldap.tlsInsecure: true`.
 - **Kuyruk süresi** yalnız Qlik'in çalışma kaydına yazdığı durum geçişlerinden (`executionresult.details`) hesaplanır:
   Triggered ve Queued durumlarında geçen süre. Öncülün bitişinden tahmin yapılmaz; geçiş bilgisi olmayan eski kayıtta
   "-" yazar. Kaydın `status` alanı son durumu tutar; biten çalışmada 3 (Queued) görünmez. Okuma aralığı
-  (`runsPollSeconds`) süreyi değiştirmez, "şu an kuyrukta" bilgisini geciktirir.
+  (5 dk) süreyi değiştirmez, "şu an kuyrukta" bilgisini geciktirir.
 - **Retry** ayrı durumdur (mavi). Task hata alınca Qlik yeni bir çalışma kaydı açar; kaydın ilk geçişi
   "from Retry to Started" olur. **Retry** sütunu ilk denemenin başından bu denemenin başına kadar geçen süredir; "↻2"
   ikinci denemeyi gösterir. Retry kuyruk sayılmaz. **Retry** süzgeci, süren ya da son çalışması retry olan task'ları
@@ -305,8 +306,8 @@ Uyarı sekmesi önce öneme (Hatalar / Uyarılar / Bilgiler), içinde türe gör
 |---|---|
 | `GET /api/me` | giriş türü, kullanıcı, gruplar, görebildiği ortamlar |
 | `POST /api/login` `{kullanici, sifre}` / `POST /api/logout` | oturum |
-| `GET /api/graph?ortam=` | graf (kullanıcının görebildiği kadarı), QRS okuma zamanı, önbellek süresi, mashup okuma zamanı/hatası. gzip + ETag (değişmediyse 304) |
-| `POST /api/refresh?ortam=` | QRS'i, mashup config'i ve çalışmaları hemen yeniden okur |
+| `GET /api/graph?ortam=` | graf (kullanıcının görebildiği kadarı), QRS okuma zamanı, okuma aralığı (dk), mashup okuma zamanı/hatası. gzip + ETag (değişmediyse 304) |
+| `GET /api/version?ortam=` | sunucu önbelleğinin sürümü (sayfa 20 sn'de bir yoklar, yalnız değişince veriyi yeniden ister) |
 | `GET /api/status?ortam=&at=` | seçilen andaki task durumları (`pending` = öncül bekliyor, `blocked` = VE süresi doldu / öncülü çalışmayacak), VE durumları, toplam akış süreleri ve adımları (`at` ISO; yoksa şimdi). Çalışmalar yeniden okunana kadar önbellekten, gzip |
 | `GET /api/runs/task?ortam=&taskId=&tum=1` | bir task'ın çalışmaları (`chain`: zincirinin başlangıcı, `missing`: eksik kayıt): son 35 gün (`more`: daha eskisi var); `tum=1` tüm geçmiş |
 | `POST /api/runs/between?ortam=` `{from, to, taskIds}` ya da `{from, to, tum: true}` | çalışmalar listesi (`tum`: görülebilen tüm task'lar), `total` toplam kayıt sayısı |
@@ -361,7 +362,7 @@ Uygulama `CONFIG_FILE` ile bu dosyayı okur (mutlak yol olabilir): `set CONFIG_F
 2. Eski sürümü durdurun, yenisini aynı `CONFIG_FILE` ile başlatın (`npm start` ya da servis tanımında klasörü
    değiştirin). Sorun olursa eskisini yeniden başlatmak yeter; veri klasörü ortaktır.
 3. Kesinti sırasında kayıp olmaz: açılışta QRS'ten her task'ın son ~4 çalışması okunur ve geçmişe eklenir.
-   Kesinti `runsPollSeconds` aralığında 4'ten çok çalışan bir task için uzun sürmedikçe boşluk kalmaz.
+   Kesinti sırasında 4'ten çok çalışan bir task yoksa boşluk kalmaz.
 
 **v1.1'den v1.2'ye ilk geçiş (bir kez):**
 
